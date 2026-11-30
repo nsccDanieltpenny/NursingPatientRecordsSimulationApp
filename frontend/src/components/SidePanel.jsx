@@ -420,6 +420,38 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
               {canChart ? "This slot is not chartable." : "You do not have permission to chart this dose."}
             </div>
           )}
+
+          {/* patient response for a given dose */}
+          {canRespond && (
+            <div className="border-top pt-3 mt-3">
+              <PatientResponse
+                value={response}
+                onChange={(v) => {
+                  setResponse(v);
+                  setResponseSaved(false);
+                }}
+              />
+
+              {responseErrors.length > 0 && (
+                <div className="alert alert-danger py-2 small mb-2">
+                  <ul className="mb-0 ps-3">{responseErrors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-sm btn-primary w-100"
+                disabled={savingResponse}
+                onClick={submitResponse}
+              >
+                {savingResponse ? "Saving…" : "Save response"}
+              </button>
+
+              {responseSaved && (
+                <div className="alert alert-success small py-2 mt-2">Response saved.</div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="slot-panel-footer p-3 border-top text-end">
