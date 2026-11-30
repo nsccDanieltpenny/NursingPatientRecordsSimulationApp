@@ -266,4 +266,17 @@ export const createAdministration = async (patientId, orderId, body) => {
   return response.data;
 };
 
+// MAR: save the patient response for a given dose (contract: docs/MAR-API.md).
+// uses a fake reply when VITE_USE_MOCK_MAR=true
+export const saveResponse = async (patientId, orderId, administrationId, body) => {
+  if (import.meta.env.VITE_USE_MOCK_MAR === "true") {
+    return { administrationId, response: body };
+  }
+  const response = await api.put(
+    `/api/patients/${patientId}/medication-orders/${orderId}/administrations/${administrationId}/response`,
+    body,
+  );
+  return response.data;
+};
+
 export default api;
