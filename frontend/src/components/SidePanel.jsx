@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useUser } from '../context/UserContext';
-import { createAdministration } from '../utils/api';
+import { createAdministration, saveResponse } from '../utils/api';
+import PatientResponse from './PatientResponse';
 const NOT_GIVEN_REASONS = [
   "Patient refused",
   "Held: vital signs outside order parameters",
@@ -62,6 +63,10 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const [errors, setErrors] = useState([]);
   const [warnings, setWarnings] = useState([]);
   const [savedOk, setSavedOk] = useState(false);
+  const [response, setResponse] = useState({});
+  const [savingResponse, setSavingResponse] = useState(false);
+  const [responseErrors, setResponseErrors] = useState([]);
+  const [responseSaved, setResponseSaved] = useState(false);
 
   const { user } = useUser();
   const canChart = (user?.roles ?? []).some((r) => ["Admin", "Instructor", "Nurse"].includes(r));
@@ -82,6 +87,9 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setErrors([]);
     setWarnings([]);
     setSavedOk(false);
+    setResponse(openSlot.slot.dose?.response ?? {});
+    setResponseErrors([]);
+    setResponseSaved(false);
   }, [openSlot]);
 
   // body scroll + escape
@@ -102,6 +110,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const { order, slot, prn } = openSlot;
   const isPRN = !!prn || order.orderType === "PRN";
   const isChartable = canChart && (isPRN || !slot.dose);
+  const canRespond = canChart && slot.dose?.status === "Given";
   const d = buildPanel(order, slot);
 
   const buildBody = (overrideWarnings = []) => {
@@ -174,6 +183,34 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  // save the patient response for this dose
+  const submitResponse = async () => {
+    if (!response.effective) {
+      setResponseErrors(["Pick a patient response."]);
+      return;
+    }
+    setSavingResponse(true);
+    setResponseErrors([]);
+    try {
+      await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
+        effective: response.effective,
+        painScore: response.painScore ?? null,
+        comment: response.comment?.trim() || null,
+      });
+      setResponseSaved(true);
+      onCharted?.();
+    } catch (err) {
+      const res = err.response;
+      if (res?.status === 400 && res.data?.errors) {
+        setResponseErrors(res.data.errors);
+      } else {
+        setResponseErrors(["Could not save the response. Try again."]);
+      }
+    } finally {
+      setSavingResponse(false);
     }
   };
 
