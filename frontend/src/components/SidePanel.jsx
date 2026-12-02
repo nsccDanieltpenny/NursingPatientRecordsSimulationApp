@@ -169,9 +169,9 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setSaving(true);
     setErrors([]);
     try {
-      await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
+    const newDose = await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
       setSavedOk(true);
-      onCharted?.();
+      onCharted?.(newDose);
     } catch (err) {
       const res = err.response;
       if (res?.status === 409 && res.data?.warnings) {
