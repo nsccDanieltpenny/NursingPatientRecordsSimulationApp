@@ -306,7 +306,13 @@ const ShiftSchedule = () => {
         openSlot={openSlot}
         patientId={id}
         onClose={() => setOpenSlot(null)}
-        onCharted={fetchPatientMAR}
+        onCharted={(updatedDose) => {
+          fetchPatientMAR();
+          // update the open panel with the new dose
+          if (updatedDose) {
+            setOpenSlot((prev) => ({ ...prev, slot: { ...prev.slot, dose: updatedDose } }));
+          }
+        }}
       />
     </div >
   )
