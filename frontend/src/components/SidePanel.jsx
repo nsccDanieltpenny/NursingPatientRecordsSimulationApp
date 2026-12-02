@@ -109,7 +109,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
 
   const { order, slot, prn } = openSlot;
   const isPRN = !!prn || order.orderType === "PRN";
-  const isChartable = canChart && (isPRN || !slot.dose);
+  const isChartable = canChart && !slot.dose;
   const canRespond = canChart && slot.dose?.status === "Given";
   const d = buildPanel(order, slot);
 
