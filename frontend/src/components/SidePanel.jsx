@@ -195,13 +195,13 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setSavingResponse(true);
     setResponseErrors([]);
     try {
-      await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
+    const updatedDose = await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
         effective: response.effective,
         painScore: response.painScore ?? null,
         comment: response.comment?.trim() || null,
       });
       setResponseSaved(true);
-      onCharted?.();
+      onCharted?.(updatedDose);
     } catch (err) {
       const res = err.response;
       if (res?.status === 400 && res.data?.errors) {
