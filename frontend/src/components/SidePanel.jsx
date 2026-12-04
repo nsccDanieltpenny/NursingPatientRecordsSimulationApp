@@ -62,11 +62,9 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState([]);
   const [warnings, setWarnings] = useState([]);
-  const [savedOk, setSavedOk] = useState(false);
   const [response, setResponse] = useState({});
   const [savingResponse, setSavingResponse] = useState(false);
   const [responseErrors, setResponseErrors] = useState([]);
-  const [responseSaved, setResponseSaved] = useState(false);
 
   const { user } = useUser();
   const canChart = (user?.roles ?? []).some((r) => ["Admin", "Instructor", "Nurse"].includes(r));
@@ -86,10 +84,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setRotationId("");
     setErrors([]);
     setWarnings([]);
-    setSavedOk(false);
     setResponse(openSlot.slot.dose?.response ?? {});
     setResponseErrors([]);
-    setResponseSaved(false);
   }, [openSlot]);
 
   // body scroll + escape
@@ -170,7 +166,6 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setErrors([]);
     try {
     const newDose = await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
-      setSavedOk(true);
       onCharted?.(newDose);
     } catch (err) {
       const res = err.response;
@@ -200,8 +195,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
         painScore: response.painScore ?? null,
         comment: response.comment?.trim() || null,
       });
-      setResponseSaved(true);
-      onCharted?.(updatedDose);
+      onCharted?.({ ...slot.dose, ...updatedDose });
     } catch (err) {
       const res = err.response;
       if (res?.status === 400 && res.data?.errors) {
@@ -278,7 +272,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
             </dl>
           )}
 
-          {isChartable && !savedOk && (
+          {isChartable && (
             <div className="chart-form">
               {!isPRN && (
                 <div className="mb-2">
@@ -411,10 +405,6 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
             </div>
           )}
 
-          {savedOk && (
-            <div className="alert alert-success small py-2 mt-2">Dose charted.</div>
-          )}
-
           {!isChartable && !slot.dose && (
             <div className="text-muted small mt-2">
               {canChart ? "This slot is not chartable." : "You do not have permission to chart this dose."}
@@ -428,7 +418,6 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
                 value={response}
                 onChange={(v) => {
                   setResponse(v);
-                  setResponseSaved(false);
                 }}
               />
 
@@ -446,10 +435,6 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
               >
                 {savingResponse ? "Saving…" : "Save response"}
               </button>
-
-              {responseSaved && (
-                <div className="alert alert-success small py-2 mt-2">Response saved.</div>
-              )}
             </div>
           )}
         </div>
