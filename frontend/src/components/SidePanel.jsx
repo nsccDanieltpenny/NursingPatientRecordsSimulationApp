@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useUser } from '../context/UserContext';
-import { createAdministration } from '../utils/api';
+import { createAdministration, saveResponse } from '../utils/api';
+import PatientResponse from './PatientResponse';
 const NOT_GIVEN_REASONS = [
   "Patient refused",
   "Held: vital signs outside order parameters",
@@ -61,7 +62,9 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState([]);
   const [warnings, setWarnings] = useState([]);
-  const [savedOk, setSavedOk] = useState(false);
+  const [response, setResponse] = useState({});
+  const [savingResponse, setSavingResponse] = useState(false);
+  const [responseErrors, setResponseErrors] = useState([]);
 
   const { user } = useUser();
   const canChart = (user?.roles ?? []).some((r) => ["Admin", "Instructor", "Nurse"].includes(r));
@@ -81,7 +84,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setRotationId("");
     setErrors([]);
     setWarnings([]);
-    setSavedOk(false);
+    setResponse(openSlot.slot.dose?.response ?? {});
+    setResponseErrors([]);
   }, [openSlot]);
 
   // body scroll + escape
@@ -101,7 +105,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
 
   const { order, slot, prn } = openSlot;
   const isPRN = !!prn || order.orderType === "PRN";
-  const isChartable = canChart && (isPRN || !slot.dose);
+  const isChartable = canChart && !slot.dose;
+  const canRespond = canChart && slot.dose?.status === "Given";
   const d = buildPanel(order, slot);
 
   const buildBody = (overrideWarnings = []) => {
@@ -160,9 +165,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setSaving(true);
     setErrors([]);
     try {
-      await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
-      setSavedOk(true);
-      onCharted?.();
+    const newDose = await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
+      onCharted?.(newDose);
     } catch (err) {
       const res = err.response;
       if (res?.status === 409 && res.data?.warnings) {
@@ -174,6 +178,33 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  // save the patient response for this dose
+  const submitResponse = async () => {
+    if (!response.effective) {
+      setResponseErrors(["Pick a patient response."]);
+      return;
+    }
+    setSavingResponse(true);
+    setResponseErrors([]);
+    try {
+    const updatedDose = await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
+        effective: response.effective,
+        painScore: response.painScore ?? null,
+        comment: response.comment?.trim() || null,
+      });
+      onCharted?.({ ...slot.dose, ...updatedDose });
+    } catch (err) {
+      const res = err.response;
+      if (res?.status === 400 && res.data?.errors) {
+        setResponseErrors(res.data.errors);
+      } else {
+        setResponseErrors(["Could not save the response. Try again."]);
+      }
+    } finally {
+      setSavingResponse(false);
     }
   };
 
@@ -241,7 +272,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
             </dl>
           )}
 
-          {isChartable && !savedOk && (
+          {isChartable && (
             <div className="chart-form">
               {!isPRN && (
                 <div className="mb-2">
@@ -374,13 +405,36 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
             </div>
           )}
 
-          {savedOk && (
-            <div className="alert alert-success small py-2 mt-2">Dose charted.</div>
-          )}
-
           {!isChartable && !slot.dose && (
             <div className="text-muted small mt-2">
               {canChart ? "This slot is not chartable." : "You do not have permission to chart this dose."}
+            </div>
+          )}
+
+          {/* patient response for a given dose */}
+          {canRespond && (
+            <div className="border-top pt-3 mt-3">
+              <PatientResponse
+                value={response}
+                onChange={(v) => {
+                  setResponse(v);
+                }}
+              />
+
+              {responseErrors.length > 0 && (
+                <div className="alert alert-danger py-2 small mb-2">
+                  <ul className="mb-0 ps-3">{responseErrors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-sm btn-primary w-100"
+                disabled={savingResponse}
+                onClick={submitResponse}
+              >
+                {savingResponse ? "Saving…" : "Save response"}
+              </button>
             </div>
           )}
         </div>
