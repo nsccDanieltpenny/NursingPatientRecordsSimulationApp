@@ -310,7 +310,7 @@ const ShiftSchedule = () => {
           fetchPatientMAR();
           // update the open panel with the new dose
           if (updatedDose) {
-            setOpenSlot((prev) => ({ ...prev, slot: { ...prev.slot, dose: updatedDose } }));
+          setOpenSlot((prev) => prev ? { ...prev, slot: { ...prev.slot, dose: updatedDose } } : prev);
           }
         }}
       />
