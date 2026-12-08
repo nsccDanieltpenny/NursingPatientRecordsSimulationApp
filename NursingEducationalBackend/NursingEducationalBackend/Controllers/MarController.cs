@@ -57,6 +57,7 @@ namespace NursingEducationalBackend.Controllers
                 .AsNoTracking()
                 .Include(o => o.Drug)
                 .Include(o => o.OrderedByNurse)
+                .Include(o => o.DiscontinuedByNurse)
                 .Where(o => o.PatientId == patientId
                     && o.StartAt < dayEnd
                     && (o.DiscontinuedAt == null || o.DiscontinuedAt > dayStart))
@@ -524,6 +525,66 @@ namespace NursingEducationalBackend.Controllers
             return Ok(response);
         }
 
+        // POST: api/patients/{patientId}/medication-orders/{orderId}/discontinue
+        [HttpPost("medication-orders/{orderId:int}/discontinue")]
+        [Authorize(Roles = "Admin, Instructor")]
+        public async Task<ActionResult<MarOrderDTO>> DiscontinueOrder(int patientId, int orderId, [FromBody] MedicationOrderDiscontinueDTO request)
+        {
+            var campusId = await GetUserCampusIdAsync();
+            if (campusId == null)
+                return Unauthorized("Campus not found for user.");
+
+            var patientExists = await _context.Patients
+                .AnyAsync(p => p.PatientId == patientId && p.CampusId == campusId.Value);
+            if (!patientExists)
+                return NotFound("Patient not found");
+
+            var order = await _context.MedicationOrders
+                .Include(o => o.Drug)
+                .Include(o => o.OrderedByNurse)
+                .FirstOrDefaultAsync(o => o.MedicationOrderId == orderId && o.PatientId == patientId);
+            if (order == null)
+                return NotFound("Order not found");
+
+            if (!TryGetNurseId(out int nurseId))
+                return Unauthorized("Nurse record not found.");
+
+            var now = DateTime.UtcNow;
+            var discontinuedAt = request.DiscontinuedAt?.ToUniversalTime() ?? now;
+
+            // Latest dose actually given on this order (null if none)
+            var lastGivenAt = await _context.MedicationAdministrations
+                .Where(a => a.MedicationOrderId == orderId && a.Status == "Given" && a.GivenAt != null)
+                .MaxAsync(a => a.GivenAt);
+
+            // Blocks (400): collect them all
+            var errors = new List<string>();
+
+            if (order.DiscontinuedAt != null)
+                errors.Add("This order is already discontinued.");
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                errors.Add("reason is required.");
+            // one minute of slack for clocks being slightly off
+            if (discontinuedAt > now.AddMinutes(1))
+                errors.Add("discontinuedAt can't be in the future.");
+            if (discontinuedAt < order.StartAt)
+                errors.Add("discontinuedAt can't be before the order started.");
+            if (lastGivenAt != null && discontinuedAt < lastGivenAt)
+                errors.Add("discontinuedAt can't be before a dose that was already given.");
+
+            if (errors.Count > 0)
+                return BadRequest(new { errors });
+
+            order.DiscontinuedAt = discontinuedAt;
+            order.DiscontinuedByNurseId = nurseId;
+            order.DiscontinueReason = request.Reason!.Trim();
+
+            await _context.SaveChangesAsync();
+
+            order.DiscontinuedByNurse = await _context.Nurses.AsNoTracking().FirstOrDefaultAsync(n => n.NurseId == nurseId);
+            return Ok(ToOrderDTO(order));
+        }
+
         // Mapping
 
         private static MarOrderDTO ToOrderDTO(MedicationOrder order)
@@ -547,6 +608,8 @@ namespace NursingEducationalBackend.Controllers
                 MaxDosesPer24Hours = order.MaxDosesPer24Hours,
                 InstructorNote = order.InstructorNote,
                 StartAt = AtlanticTime.AsUtc(order.StartAt),
+                DiscontinueReason = order.DiscontinueReason,
+                DiscontinuedBy = order.DiscontinuedByNurseId == null ? null : ToNurseDTO(order.DiscontinuedByNurse, order.DiscontinuedByNurseId.Value),
                 DiscontinuedAt = AtlanticTime.AsUtc(order.DiscontinuedAt),
                 OrderedBy = ToNurseDTO(order.OrderedByNurse, order.OrderedByNurseId),
             };

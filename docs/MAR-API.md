@@ -217,6 +217,28 @@ Returns `200` with the dose (same shape as `slots[].dose` / `prnDoses[]`), now w
 
 `GET` on the same URL returns just the `response` object, or `404` if none is recorded yet.
 
+## 6. `POST /api/patients/{id}/medication-orders/{orderId}/discontinue`
+
+Roles: Admin, Instructor. Stops an order. The order is kept (not deleted) so its history stays on the MAR.
+
+```json
+{
+  "reason": "No longer needed. Pain controlled.",
+  "discontinuedAt": "2026-12-07T15:00:00Z"
+}
+```
+
+- `reason` (required).
+- `discontinuedAt` (optional): defaults to now.
+- Who discontinued it comes from the sign-in, not the body.
+
+Returns `200` with the order (same shape as an entry in `orders`), now with `discontinuedAt`, `discontinueReason` and `discontinuedBy` filled in. Every order in `GET /mar` also has `discontinueReason` and `discontinuedBy` (null until discontinued).
+
+After discontinuing, `GET /mar` shows no slots after `discontinuedAt`, the order no longer appears on later days, and charting a dose after `discontinuedAt` is blocked (`400`).
+
+`400` if: the order is already discontinued, `reason` is missing, or `discontinuedAt` is in the future, before the order started, or before a dose that was already given.
+`404` if the patient or order doesn't exist (or isn't on your campus).
+
 ## Frontend: using the sample before the backend is ready
 
 `getMar(patientId, date)` in `frontend/src/utils/api.js` returns the sample when `VITE_USE_MOCK_MAR=true` is set in your own `frontend/.env` (restart `npm run dev` after changing it). Remove the line, or set it to `false`, to use the real route.
