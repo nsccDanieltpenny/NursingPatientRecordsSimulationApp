@@ -207,7 +207,7 @@ const ShiftSchedule = () => {
                                 minute: "2-digit",
                                 hour12: false,
                               })}`
-                            const chartedBy = slot?.dose?.chartedBy.fullName;
+                            const chartedBy = slot.dose.chartedBy?.fullName?.replace(/,\s*/, ", ") ?? '';
                             if (!slot.dose.response) {
                               className = style.responseDue;
                               card.push(dosegiven, status, chartedBy, 'Response due');
@@ -293,7 +293,10 @@ const ShiftSchedule = () => {
                       {order.prnDoses.length > 0 && (
                         <ul className="list-unstyled small mt-2 mb-0">
                           {order.prnDoses.map((dose) => (
-                            <li key={dose.administrationId} className="border-top pt-1 mt-1">
+                            <li
+                              key={dose.administrationId}
+                              className={`border-top pt-1 mt-1 ${dose.status === "Given" && !dose.response ? style.responseDue + " px-1" : ""}`}
+                            >
                               <button
                                 type="button"
                                 className="btn btn-link btn-sm p-0 text-start text-decoration-none"
@@ -309,6 +312,7 @@ const ShiftSchedule = () => {
                                 })}
                                 {dose.prnReason && ` · ${dose.prnReason}`}
                                 {dose.doseGiven != null && ` · ${dose.doseGiven} ${order.doseUnit}`}
+                                {dose.status === "Given" && !dose.response && " · Response due"}
                               </button>
                             </li>
                           ))}
@@ -326,11 +330,18 @@ const ShiftSchedule = () => {
                       <div>
                         {order.dose}{order.doseMax ? "–" + order.doseMax : ""} {order.doseUnit}, {order.route}, {order.form}, {order.frequency}
                         {order.discontinuedAt && (
-                          <> · discontinued {new Date(order.discontinuedAt).toLocaleDateString("en-US", {
-                            month: "short", day: "2-digit",
+                          <> · discontinued {new Date(order.discontinuedAt).toLocaleString("en-US", {
+                            month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
                           })}</>
                         )}
                       </div>
+                      {(order.discontinueReason || order.discontinuedBy?.fullName) && (
+                        <div className="small">
+                          {order.discontinueReason && <>Reason: {order.discontinueReason}</>}
+                          {order.discontinueReason && order.discontinuedBy?.fullName && " · "}
+                          {order.discontinuedBy?.fullName && <>By {order.discontinuedBy.fullName.replace(/,\s*/, ", ")}</>}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
