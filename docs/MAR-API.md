@@ -236,7 +236,7 @@ Returns `200` with the order (same shape as an entry in `orders`), now with `dis
 
 After discontinuing, `GET /mar` shows no slots after `discontinuedAt`, the order no longer appears on later days, and charting a dose after `discontinuedAt` is blocked (`400`).
 
-`400` if: the order is already discontinued, `reason` is missing, or `discontinuedAt` is in the future, before the order started, or before a dose that was already given.
+`400` if: the order is already discontinued, `reason` is missing, or `discontinuedAt` is in the future, before the order started, or before a dose that's already charted (any status, including a scheduled slot's due time).
 `404` if the patient or order doesn't exist (or isn't on your campus).
 
 ## Frontend: using the sample before the backend is ready

@@ -552,10 +552,11 @@ namespace NursingEducationalBackend.Controllers
             var now = DateTime.UtcNow;
             var discontinuedAt = request.DiscontinuedAt?.ToUniversalTime() ?? now;
 
-            // Latest dose actually given on this order (null if none)
-            var lastGivenAt = await _context.MedicationAdministrations
-                .Where(a => a.MedicationOrderId == orderId && a.Status == "Given" && a.GivenAt != null)
-                .MaxAsync(a => a.GivenAt);
+            // Latest charted dose on this order, any status (null if none)
+            var charted = _context.MedicationAdministrations
+                .Where(a => a.MedicationOrderId == orderId);
+            var lastGivenAt = await charted.Where(a => a.GivenAt != null).MaxAsync(a => a.GivenAt);
+            var lastDueAt = await charted.Where(a => a.DueAt != null).MaxAsync(a => a.DueAt);
 
             // Blocks (400): collect them all
             var errors = new List<string>();
@@ -569,8 +570,9 @@ namespace NursingEducationalBackend.Controllers
                 errors.Add("discontinuedAt can't be in the future.");
             if (discontinuedAt < order.StartAt)
                 errors.Add("discontinuedAt can't be before the order started.");
-            if (lastGivenAt != null && discontinuedAt < lastGivenAt)
-                errors.Add("discontinuedAt can't be before a dose that was already given.");
+            
+            if ((lastGivenAt != null && discontinuedAt < lastGivenAt) || (lastDueAt != null && discontinuedAt <= lastDueAt))
+                errors.Add("discontinuedAt can't be before a dose that's already charted.");
 
             if (errors.Count > 0)
                 return BadRequest(new { errors });
