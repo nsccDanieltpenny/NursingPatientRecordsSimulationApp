@@ -183,9 +183,14 @@ const ShiftSchedule = () => {
                                 minute: "2-digit",
                                 hour12: false,
                               })}`
-                            className = style.given
-                            card.push(dosegiven, status, chartedBy)
                             const chartedBy = slot?.dose?.chartedBy.fullName;
+                            if (!slot.dose.response) {
+                              className = style.responseDue;
+                              card.push(dosegiven, status, chartedBy, 'Response due');
+                            } else {
+                              className = style.given;
+                              card.push(dosegiven, status, chartedBy);
+                            }
                           }
                           else if (slot?.dose?.status === 'NotGiven') {
                             className = style.notGiven
