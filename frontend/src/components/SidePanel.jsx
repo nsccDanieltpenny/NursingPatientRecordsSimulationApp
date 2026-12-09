@@ -25,11 +25,8 @@ const buildPanel = (order, slot) => {
 
   const fmtDue = slot.dueAt ? fmtDateTime(slot.dueAt) : slot.dueTime;
 
-  // "S. Oakes" from "Oakes, Shelby"
-  const chartedBy = (() => {
-    if (!dose?.chartedBy?.fullName) return null;
-    return dose?.chartedBy?.fullName
-  })();
+  // "Oakes, Shelby" from "Oakes,Shelby" (space after the comma)
+  const chartedBy = dose?.chartedBy?.fullName?.replace(/,\s*/, ", ") ?? null;
 
   return {
     medication: order.drug.genericName,
