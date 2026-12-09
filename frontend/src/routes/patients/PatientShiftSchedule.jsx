@@ -172,10 +172,9 @@ const ShiftSchedule = () => {
                                 minute: "2-digit",
                                 hour12: false,
                               })}`
-                            const [last, first] = slot?.dose?.chartedBy.fullName.split(', ') ?? [];
-                            const chartedBy = `${first?.[0] ?? ''}. ${last ?? ''}`.trim();
                             className = style.given
                             card.push(dosegiven, status, chartedBy)
+                            const chartedBy = slot?.dose?.chartedBy.fullName;
                           }
                           else if (slot?.dose?.status === 'NotGiven') {
                             className = style.notGiven
