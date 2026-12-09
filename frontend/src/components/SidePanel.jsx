@@ -28,8 +28,7 @@ const buildPanel = (order, slot) => {
   // "S. Oakes" from "Oakes, Shelby"
   const chartedBy = (() => {
     if (!dose?.chartedBy?.fullName) return null;
-    const [last, first] = dose.chartedBy.fullName.split(", ");
-    return `${first?.[0] ?? ""}. ${last ?? ""}`.trim();
+    return dose?.chartedBy?.fullName
   })();
 
   return {
@@ -165,7 +164,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setSaving(true);
     setErrors([]);
     try {
-    const newDose = await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
+      const newDose = await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
       onCharted?.(newDose);
     } catch (err) {
       const res = err.response;
@@ -190,7 +189,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setSavingResponse(true);
     setResponseErrors([]);
     try {
-    const updatedDose = await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
+      const updatedDose = await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
         effective: response.effective,
         painScore: response.painScore ?? null,
         comment: response.comment?.trim() || null,
