@@ -5,7 +5,7 @@ import PropTypes from 'prop-types';
 export const isValidTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 // 24-hour time box, like 08:00 or 20:00
-const TimeInput24 = ({ value, onChange }) => {
+const TimeInput24 = ({ value, onChange, size }) => {
   const handleChange = (e) => {
     // remove all non-digit characters
     const cleaned = e.target.value.replace(/\D/g, '');
@@ -21,6 +21,7 @@ const TimeInput24 = ({ value, onChange }) => {
   return (
     <Form.Control
       type="text"
+      size={size}
       placeholder="HH:MM"
       maxLength={5}
       value={value}
@@ -33,7 +34,8 @@ const TimeInput24 = ({ value, onChange }) => {
 
 TimeInput24.propTypes = {
   value: PropTypes.string.isRequired,
-  onChange: PropTypes.func.isRequired
+  onChange: PropTypes.func.isRequired,
+  size: PropTypes.oneOf(['sm', 'lg']),
 };
 
 export default TimeInput24;

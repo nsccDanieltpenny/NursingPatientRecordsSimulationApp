@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useUser } from '../context/UserContext';
 import { createAdministration, saveResponse } from '../utils/api';
 import PatientResponse from './PatientResponse';
+import TimeInput24, { isValidTime } from './TimeInput24';
 const NOT_GIVEN_REASONS = [
   "Patient refused",
   "Held: vital signs outside order parameters",
@@ -51,7 +52,9 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const [status, setStatus] = useState("Given");
   const [doseGiven, setDoseGiven] = useState("");
   const [notGivenReason, setNotGivenReason] = useState(NOT_GIVEN_REASONS[0]);
-  const [givenAtLocal, setGivenAtLocal] = useState("");
+  // given date (YYYY-MM-DD) and 24-hour time (HH:MM), kept apart so the time is always 24-hour
+  const [givenDate, setGivenDate] = useState("");
+  const [givenTime, setGivenTime] = useState("");
   const [prnReason, setPrnReason] = useState("");
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
@@ -80,9 +83,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setStatus("Given");
     setDoseGiven(String(openSlot.order.dose ?? ""));
     setNotGivenReason(NOT_GIVEN_REASONS[0]);
-    setGivenAtLocal(
-      `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}T${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`
-    );
+    setGivenDate(`${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`);
+    setGivenTime(`${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`);
     setPrnReason(openSlot.order.prnReasons?.[0] ?? "");
     setComment("");
     setErrors([]);
@@ -113,7 +115,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const d = buildPanel(order, slot);
 
   const buildBody = (overrideWarnings = []) => {
-    const givenAt = new Date(givenAtLocal).toISOString();
+    // local date and time, sent as UTC
+    const givenAt = new Date(`${givenDate}T${givenTime}`).toISOString();
     const base = {
       status: isPRN ? "Given" : status,
       givenAt,
@@ -153,7 +156,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const validate = () => {
     const errs = [];
     const rotationId = getRotationId();
-    if (!givenAtLocal) errs.push("Pick a given time.");
+    if (!givenDate) errs.push("Pick a given date.");
+    if (!isValidTime(givenTime)) errs.push("Enter the given time as HH:MM (24-hour), e.g. 17:23.");
     if (!(Number(rotationId) > 0)) errs.push("No rotation selected. Please select a rotation first.");
     if (isPRN || status === "Given") {
       if (!(Number(doseGiven) > 0)) errs.push("Enter a dose above 0.");
@@ -224,6 +228,13 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
         <div className="slot-panel-body p-3">
           <div className="fw-semibold">{d.medication}</div>
           <div className="text-muted small mb-3">{d.subtitle}</div>
+
+          {/* instructor's note on the order, e.g. hold parameters */}
+          {order.instructorNote && (
+            <div className="alert alert-info py-2 px-2 small mb-3">
+              <b>Note:</b> {order.instructorNote}
+            </div>
+          )}
 
           {slot.dose && (
             <dl className="row mb-3 small">
@@ -337,15 +348,25 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
 
               <div className="mb-2">
                 <label className="form-label small mb-1">Given at</label>
-                <input
-                  type="datetime-local"
-                  className="form-control form-control-sm"
-                  value={givenAtLocal}
-                  onChange={(e) => {
-                    setGivenAtLocal(e.target.value)
-                    clearWarnings();
-                  }}
-                />
+                <div className="d-flex gap-2">
+                  <input
+                    type="date"
+                    className="form-control form-control-sm"
+                    value={givenDate}
+                    onChange={(e) => {
+                      setGivenDate(e.target.value);
+                      clearWarnings();
+                    }}
+                  />
+                  <TimeInput24
+                    size="sm"
+                    value={givenTime}
+                    onChange={(t) => {
+                      setGivenTime(t);
+                      clearWarnings();
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="mb-2">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Button, Form, Modal } from 'react-bootstrap';
 import Table from 'react-bootstrap/Table';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import SidePanel from "../../components/SidePanel";
 import { useUser } from '../../context/UserContext';
 import "../../css/mar_shift_schedule_styles.css";
@@ -10,6 +11,7 @@ import axios, { discontinueMedicationOrder, getMar } from "../../utils/api";
 const ShiftSchedule = () => {
   // patient id from the url
   const { id } = useParams();
+  const navigate = useNavigate();
   const [MARData, setMARData] = useState();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [ordersTimes, setOrdersTimes] = useState()
@@ -18,6 +20,13 @@ const ShiftSchedule = () => {
   const [openSlot, setOpenSlot] = useState(null);
   const [activeView, setActiveView] = useState("Scheduled");
 
+  // discontinue dialog: the order being stopped (null when closed)
+  const [discontinueOrder, setDiscontinueOrder] = useState(null);
+  const [discontinueReason, setDiscontinueReason] = useState("");
+  const [discontinueErrors, setDiscontinueErrors] = useState([]);
+  const [discontinuing, setDiscontinuing] = useState(false);
+
+  // instructors and admins can add and discontinue orders
   const canDiscontinue = (user?.roles ?? []).some((r) => ["Admin", "Instructor"].includes(r));
 
   // orders that have not been discontinued
@@ -58,41 +67,57 @@ const ShiftSchedule = () => {
     })
   }
 
-  const handleDiscontinue = async (order) => {
-    const reason = window.prompt(
-      `Discontinue ${order.drug.genericName}? Enter a reason:`
-    );
-    if (reason == null) return;
-    if (!reason.trim()) {
-      alert('A reason is required.');
+  // open the discontinue dialog for an order
+  const handleDiscontinue = (order) => {
+    setDiscontinueOrder(order);
+    setDiscontinueReason("");
+    setDiscontinueErrors([]);
+  };
+
+  const closeDiscontinue = () => {
+    if (!discontinuing) setDiscontinueOrder(null);
+  };
+
+  const confirmDiscontinue = async () => {
+    if (!discontinueReason.trim()) {
+      setDiscontinueErrors(["A reason is required."]);
       return;
     }
+    setDiscontinuing(true);
+    setDiscontinueErrors([]);
     try {
-      await discontinueMedicationOrder(id, order.medicationOrderId, {
-        reason: reason.trim(),
+      await discontinueMedicationOrder(id, discontinueOrder.medicationOrderId, {
+        reason: discontinueReason.trim(),
       });
+      setDiscontinueOrder(null);
       await fetchPatientMAR();
     } catch (err) {
       const res = err.response;
-      alert(
+      setDiscontinueErrors(
         res?.status === 400 && res.data?.errors
-          ? res.data.errors.join('\n')
-          : 'Could not discontinue the order. Try again.'
+          ? res.data.errors
+          : ["Could not discontinue the order. Try again."]
       );
+    } finally {
+      setDiscontinuing(false);
     }
   };
 
   return (
     <div className='container mt-4'>
-      <div className="mb-3">
+      <div className="d-flex align-items-center gap-3 mb-3">
         <h2 className="mb-0 fs-5 fw-semibold">Shift schedule{patient && " · " + patient.fullName}</h2>
+        {canDiscontinue && (
+          <Button size="sm" className="ms-auto" onClick={() => navigate(`/patients/${id}/order`)}>
+            Add order
+          </Button>
+        )}
       </div>
       <div className='d-md-flex justify-content-md-between'>
         <div className='me-md-3 mb-3 mb-md-0'>
-          {/* left side: filter and notes */}
-          {/* TODO: filters */}
+          {/* left side: key for the status colours */}
           <div className='border rounded-3'>
-            <div className="p-2 border-bottom">Note:</div>
+            <div className="p-2 border-bottom">Key</div>
             <div className="d-flex flex-wrap flex-md-column p-2">
               {[
                 { cls: style.given, id: 'given', label: 'Given' },
@@ -182,6 +207,9 @@ const ShiftSchedule = () => {
                           month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
                         }).replace(",", "")}
                       </div>
+                      {order.instructorNote && (
+                        <div className="small text-body-secondary"><b>Note:</b> {order.instructorNote}</div>
+                      )}
                       {canDiscontinue && (
                         <button
                           type="button"
@@ -262,6 +290,9 @@ const ShiftSchedule = () => {
                             {order.prnReasons.length ? ` · PRN for ${order.prnReasons.join(", ")}` : ""}
                             {order.minIntervalMinutes ? ` · min interval ${order.minIntervalMinutes} min` : ""}
                           </div>
+                          {order.instructorNote && (
+                            <div className="small text-body-secondary"><b>Note:</b> {order.instructorNote}</div>
+                          )}
                           {order.lastGivenAt && (
                             <div className="small text-muted">
                               Last given {new Date(order.lastGivenAt).toLocaleString("en-US", {
@@ -273,7 +304,7 @@ const ShiftSchedule = () => {
                           {canDiscontinue && (
                             <button
                               type="button"
-                              className="btn btn-sm btn-outline-danger"
+                              className="btn btn-sm btn-outline-danger mt-1"
                               onClick={() => handleDiscontinue(order)}
                             >
                               Discontinue
@@ -361,6 +392,40 @@ const ShiftSchedule = () => {
           </div>
         </section>
       </div>
+      {/* discontinue dialog */}
+      <Modal show={!!discontinueOrder} onHide={closeDiscontinue} centered>
+        <Modal.Header closeButton>
+          <Modal.Title className="fs-5">Discontinue {discontinueOrder?.drug.genericName}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="small text-muted mb-2">
+            The order stays on the MAR under Discontinued, and no more doses can be charted on it.
+          </p>
+          <Form.Label className="small mb-1">Reason</Form.Label>
+          <Form.Control
+            as="textarea"
+            rows={2}
+            autoFocus
+            placeholder="e.g. Pain controlled. No longer needed."
+            value={discontinueReason}
+            onChange={(e) => setDiscontinueReason(e.target.value)}
+          />
+          {discontinueErrors.length > 0 && (
+            <div className="alert alert-danger py-2 small mt-2 mb-0">
+              <ul className="mb-0 ps-3">{discontinueErrors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" onClick={closeDiscontinue} disabled={discontinuing}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={confirmDiscontinue} disabled={discontinuing}>
+            {discontinuing ? "Discontinuing…" : "Discontinue"}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
       <SidePanel
         openSlot={openSlot}
         patientId={id}
