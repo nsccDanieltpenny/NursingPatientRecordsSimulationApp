@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import SidePanel from "../../components/SidePanel";
 import { useUser } from '../../context/UserContext';
 import "../../css/mar_shift_schedule_styles.css";
-import axios, { getMar } from "../../utils/api";
+import axios, { discontinueMedicationOrder, getMar } from "../../utils/api";
 
 // shift schedule page for one patient
 const ShiftSchedule = () => {
@@ -17,6 +17,8 @@ const ShiftSchedule = () => {
   const [patient, setPatient] = useState(null);
   const [openSlot, setOpenSlot] = useState(null);
   const [activeView, setActiveView] = useState("Scheduled");
+
+  const canDiscontinue = (user?.roles ?? []).some((r) => ["Admin", "Instructor"].includes(r));
 
   // orders that have not been discontinued
   const activeOrders = MARData?.orders.filter((o) => !o.discontinuedAt) ?? [];
@@ -55,6 +57,30 @@ const ShiftSchedule = () => {
       return dateAfter;
     })
   }
+
+  const handleDiscontinue = async (order) => {
+    const reason = window.prompt(
+      `Discontinue ${order.drug.genericName}? Enter a reason:`
+    );
+    if (reason == null) return;
+    if (!reason.trim()) {
+      alert('A reason is required.');
+      return;
+    }
+    try {
+      await discontinueMedicationOrder(id, order.medicationOrderId, {
+        reason: reason.trim(),
+      });
+      await fetchPatientMAR();
+    } catch (err) {
+      const res = err.response;
+      alert(
+        res?.status === 400 && res.data?.errors
+          ? res.data.errors.join('\n')
+          : 'Could not discontinue the order. Try again.'
+      );
+    }
+  };
 
   return (
     <div className='container mt-4'>
@@ -156,6 +182,15 @@ const ShiftSchedule = () => {
                           month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
                         }).replace(",", "")}
                       </div>
+                      {canDiscontinue && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger mt-1"
+                          onClick={() => handleDiscontinue(order)}
+                        >
+                          Discontinue
+                        </button>
+                      )}
                     </td>
                     {ordersTimes?.length ? ordersTimes.map((time) => {
                       const slot = order.slots.find((s) => s.dueTime === time);
@@ -172,10 +207,14 @@ const ShiftSchedule = () => {
                                 minute: "2-digit",
                                 hour12: false,
                               })}`
-                            const [last, first] = slot?.dose?.chartedBy.fullName.split(', ') ?? [];
-                            const chartedBy = `${first?.[0] ?? ''}. ${last ?? ''}`.trim();
-                            className = style.given
-                            card.push(dosegiven, status, chartedBy)
+                            const chartedBy = slot.dose.chartedBy?.fullName?.replace(/,\s*/, ", ") ?? '';
+                            if (!slot.dose.response) {
+                              className = style.responseDue;
+                              card.push(dosegiven, status, chartedBy, 'Response due');
+                            } else {
+                              className = style.given;
+                              card.push(dosegiven, status, chartedBy);
+                            }
                           }
                           else if (slot?.dose?.status === 'NotGiven') {
                             className = style.notGiven
@@ -231,6 +270,15 @@ const ShiftSchedule = () => {
                               {order.nextAllowedAt && ` · next allowed ${new Date(order.nextAllowedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}`}
                             </div>
                           )}
+                          {canDiscontinue && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger"
+                              onClick={() => handleDiscontinue(order)}
+                            >
+                              Discontinue
+                            </button>
+                          )}
                         </div>
                         <button
                           type="button"
@@ -245,7 +293,10 @@ const ShiftSchedule = () => {
                       {order.prnDoses.length > 0 && (
                         <ul className="list-unstyled small mt-2 mb-0">
                           {order.prnDoses.map((dose) => (
-                            <li key={dose.administrationId} className="border-top pt-1 mt-1">
+                            <li
+                              key={dose.administrationId}
+                              className={`border-top pt-1 mt-1 ${dose.status === "Given" && !dose.response ? style.responseDue + " px-1" : ""}`}
+                            >
                               <button
                                 type="button"
                                 className="btn btn-link btn-sm p-0 text-start text-decoration-none"
@@ -261,6 +312,7 @@ const ShiftSchedule = () => {
                                 })}
                                 {dose.prnReason && ` · ${dose.prnReason}`}
                                 {dose.doseGiven != null && ` · ${dose.doseGiven} ${order.doseUnit}`}
+                                {dose.status === "Given" && !dose.response && " · Response due"}
                               </button>
                             </li>
                           ))}
@@ -278,11 +330,18 @@ const ShiftSchedule = () => {
                       <div>
                         {order.dose}{order.doseMax ? "–" + order.doseMax : ""} {order.doseUnit}, {order.route}, {order.form}, {order.frequency}
                         {order.discontinuedAt && (
-                          <> · discontinued {new Date(order.discontinuedAt).toLocaleDateString("en-US", {
-                            month: "short", day: "2-digit",
+                          <> · discontinued {new Date(order.discontinuedAt).toLocaleString("en-US", {
+                            month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
                           })}</>
                         )}
                       </div>
+                      {(order.discontinueReason || order.discontinuedBy?.fullName) && (
+                        <div className="small">
+                          {order.discontinueReason && <>Reason: {order.discontinueReason}</>}
+                          {order.discontinueReason && order.discontinuedBy?.fullName && " · "}
+                          {order.discontinuedBy?.fullName && <>By {order.discontinuedBy.fullName.replace(/,\s*/, ", ")}</>}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -310,7 +369,7 @@ const ShiftSchedule = () => {
           fetchPatientMAR();
           // update the open panel with the new dose
           if (updatedDose) {
-          setOpenSlot((prev) => prev ? { ...prev, slot: { ...prev.slot, dose: updatedDose } } : prev);
+            setOpenSlot((prev) => prev ? { ...prev, slot: { ...prev.slot, dose: updatedDose } } : prev);
           }
         }}
       />

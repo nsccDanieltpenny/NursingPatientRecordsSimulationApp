@@ -25,12 +25,8 @@ const buildPanel = (order, slot) => {
 
   const fmtDue = slot.dueAt ? fmtDateTime(slot.dueAt) : slot.dueTime;
 
-  // "S. Oakes" from "Oakes, Shelby"
-  const chartedBy = (() => {
-    if (!dose?.chartedBy?.fullName) return null;
-    const [last, first] = dose.chartedBy.fullName.split(", ");
-    return `${first?.[0] ?? ""}. ${last ?? ""}`.trim();
-  })();
+  // "Oakes, Shelby" from "Oakes,Shelby" (space after the comma)
+  const chartedBy = dose?.chartedBy?.fullName?.replace(/,\s*/, ", ") ?? null;
 
   return {
     medication: order.drug.genericName,
@@ -58,7 +54,6 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const [givenAtLocal, setGivenAtLocal] = useState("");
   const [prnReason, setPrnReason] = useState("");
   const [comment, setComment] = useState("");
-  const [rotationId, setRotationId] = useState("");
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState([]);
   const [warnings, setWarnings] = useState([]);
@@ -68,6 +63,15 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
 
   const { user } = useUser();
   const canChart = (user?.roles ?? []).some((r) => ["Admin", "Instructor", "Nurse"].includes(r));
+
+  const getRotationId = () => {
+    try {
+      const stored = sessionStorage.getItem("selectedRotation");
+      return stored ? JSON.parse(stored).rotationId : null;
+    } catch {
+      return null;
+    }
+  };
 
   // reset form whenever a different slot opens
   useEffect(() => {
@@ -81,7 +85,6 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     );
     setPrnReason(openSlot.order.prnReasons?.[0] ?? "");
     setComment("");
-    setRotationId("");
     setErrors([]);
     setWarnings([]);
     setResponse(openSlot.slot.dose?.response ?? {});
@@ -115,7 +118,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
       status: isPRN ? "Given" : status,
       givenAt,
       comment: comment.trim() || null,
-      rotationId: Number(rotationId),
+      rotationId: Number(getRotationId()),
       warningsOverridden: overrideWarnings,
     };
     if (isPRN) {
@@ -149,8 +152,9 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
 
   const validate = () => {
     const errs = [];
+    const rotationId = getRotationId();
     if (!givenAtLocal) errs.push("Pick a given time.");
-    if (!(Number(rotationId) > 0)) errs.push("Enter a rotation ID.");
+    if (!(Number(rotationId) > 0)) errs.push("No rotation selected. Please select a rotation first.");
     if (isPRN || status === "Given") {
       if (!(Number(doseGiven) > 0)) errs.push("Enter a dose above 0.");
     }
@@ -165,7 +169,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setSaving(true);
     setErrors([]);
     try {
-    const newDose = await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
+      const newDose = await createAdministration(patientId, order.medicationOrderId, buildBody(overrideWarnings));
       onCharted?.(newDose);
     } catch (err) {
       const res = err.response;
@@ -190,7 +194,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setSavingResponse(true);
     setResponseErrors([]);
     try {
-    const updatedDose = await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
+      const updatedDose = await saveResponse(patientId, order.medicationOrderId, slot.dose.administrationId, {
         effective: response.effective,
         painScore: response.painScore ?? null,
         comment: response.comment?.trim() || null,
@@ -355,21 +359,6 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
                     clearWarnings();
                   }}
                   placeholder="e.g. HR 72, BP 118/76."
-                />
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label small mb-1">Rotation ID</label>
-                <input
-                  type="number"
-                  min="1"
-                  className="form-control form-control-sm"
-                  value={rotationId}
-                  onChange={(e) => {
-                    setRotationId(e.target.value)
-                    clearWarnings();
-                  }}
-                  placeholder="e.g. 3"
                 />
               </div>
 
