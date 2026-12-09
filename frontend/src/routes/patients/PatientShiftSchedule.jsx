@@ -18,6 +18,8 @@ const ShiftSchedule = () => {
   const [openSlot, setOpenSlot] = useState(null);
   const [activeView, setActiveView] = useState("Scheduled");
 
+  const canDiscontinue = (user?.roles ?? []).some((r) => ["Admin", "Instructor"].includes(r));
+
   // orders that have not been discontinued
   const activeOrders = MARData?.orders.filter((o) => !o.discontinuedAt) ?? [];
   const scheduledOrders = activeOrders.filter((o) => o.orderType === "Scheduled");
@@ -156,6 +158,15 @@ const ShiftSchedule = () => {
                           month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
                         }).replace(",", "")}
                       </div>
+                      {canDiscontinue && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger mt-1"
+                          onClick={() => handleDiscontinue(order)}
+                        >
+                          Discontinue
+                        </button>
+                      )}
                     </td>
                     {ordersTimes?.length ? ordersTimes.map((time) => {
                       const slot = order.slots.find((s) => s.dueTime === time);
@@ -229,6 +240,15 @@ const ShiftSchedule = () => {
                               })}
                               {order.nextAllowedAt && ` · next allowed ${new Date(order.nextAllowedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}`}
                             </div>
+                          )}
+                          {canDiscontinue && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger"
+                              onClick={() => handleDiscontinue(order)}
+                            >
+                              Discontinue
+                            </button>
                           )}
                         </div>
                         <button
@@ -309,7 +329,7 @@ const ShiftSchedule = () => {
           fetchPatientMAR();
           // update the open panel with the new dose
           if (updatedDose) {
-          setOpenSlot((prev) => prev ? { ...prev, slot: { ...prev.slot, dose: updatedDose } } : prev);
+            setOpenSlot((prev) => prev ? { ...prev, slot: { ...prev.slot, dose: updatedDose } } : prev);
           }
         }}
       />
