@@ -57,6 +57,7 @@ namespace NursingEducationalBackend.Controllers
                 .AsNoTracking()
                 .Include(o => o.Drug)
                 .Include(o => o.OrderedByNurse)
+                .Include(o => o.DiscontinuedByNurse)
                 .Where(o => o.PatientId == patientId
                     && o.StartAt < dayEnd
                     && (o.DiscontinuedAt == null || o.DiscontinuedAt > dayStart))
@@ -359,6 +360,14 @@ namespace NursingEducationalBackend.Controllers
                 }
             }
 
+            // Over the ordered dose (or the top of its range) is always a mistake
+            var maxAllowed = order.DoseMax ?? order.Dose;
+            if (request.Status == "Given" && request.DoseGiven != null && maxAllowed != null
+                && request.DoseGiven > maxAllowed)
+            {
+                errors.Add($"doseGiven ({request.DoseGiven} {order.DoseUnit}) is more than the order allows ({maxAllowed} {order.DoseUnit}).");
+            }
+
             if (errors.Count > 0)
                 return BadRequest(new { errors });
 
@@ -367,9 +376,9 @@ namespace NursingEducationalBackend.Controllers
 
             if (request.Status == "Given")
             {
+                // Less than ordered might be on purpose (a partial dose), so it is a warning
                 var low = order.Dose;
-                var high = order.DoseMax ?? order.Dose;
-                if (low != null && (request.DoseGiven < low || request.DoseGiven > high))
+                if (low != null && request.DoseGiven < low)
                     warnings.Add(WarnDoseDiffers);
 
                 if (!isPrn && Math.Abs((givenAt!.Value - dueAt!.Value).TotalMinutes) > 60)
@@ -420,6 +429,164 @@ namespace NursingEducationalBackend.Controllers
             return Created($"/api/patients/{patientId}/mar", ToDoseDTO(dose));
         }
 
+        private static readonly string[] ResponseOptions = { "Effective", "PartiallyEffective", "NotEffective" };
+
+        // PUT: api/patients/{patientId}/medication-orders/{orderId}/administrations/{administrationId}/response
+        // Records (or updates) whether the med worked.
+        [HttpPut("medication-orders/{orderId:int}/administrations/{administrationId:int}/response")]
+        [Authorize(Roles = "Admin, Instructor, Nurse")]
+        public async Task<ActionResult<MarDoseDTO>> SaveResponse(int patientId, int orderId, int administrationId, [FromBody] AdministrationResponseDTO request)
+        {
+            var campusId = await GetUserCampusIdAsync();
+            if (campusId == null)
+                return Unauthorized("Campus not found for user.");
+
+            var patientExists = await _context.Patients
+                .AnyAsync(p => p.PatientId == patientId && p.CampusId == campusId.Value);
+            if (!patientExists)
+                return NotFound("Patient not found");
+
+            var dose = await _context.MedicationAdministrations
+                .Include(a => a.AdministeredByNurse)
+                .FirstOrDefaultAsync(a => a.AdministrationId == administrationId
+                    && a.MedicationOrderId == orderId
+                    && a.MedicationOrder!.PatientId == patientId);
+            if (dose == null)
+                return NotFound("Dose not found");
+
+            if (!TryGetNurseId(out int nurseId))
+                return Unauthorized("Nurse record not found.");
+
+            var now = DateTime.UtcNow;
+            var respondedAt = request.RespondedAt?.ToUniversalTime() ?? now;
+            // Match without case, but save the standard spelling
+            var effective = ResponseOptions.FirstOrDefault(o =>
+                string.Equals(o, request.Effective?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            // Blocks (400): collect them all
+            var errors = new List<string>();
+
+            if (dose.Status != "Given")
+                errors.Add("A response can only be recorded for a Given dose.");
+            if (string.IsNullOrWhiteSpace(request.Effective))
+                errors.Add("effective is required.");
+            else if (effective == null)
+                errors.Add($"effective must be one of: {string.Join(", ", ResponseOptions)}.");
+            if (request.PainScore is < 0 or > 10)
+                errors.Add("painScore must be 0 to 10.");
+            // one minute of slack for clocks being slightly off
+            if (respondedAt > now.AddMinutes(1))
+                errors.Add("respondedAt can't be in the future.");
+            if (dose.GivenAt != null && respondedAt < dose.GivenAt)
+                errors.Add("respondedAt can't be before the dose was given.");
+
+            if (errors.Count > 0)
+                return BadRequest(new { errors });
+
+            dose.ResponseEffective = effective;
+            dose.ResponsePainScore = request.PainScore;
+            dose.ResponseComment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
+            dose.ResponseAt = respondedAt;
+            dose.ResponseByNurseId = nurseId;
+
+            await _context.SaveChangesAsync();
+
+            dose.ResponseByNurse = await _context.Nurses.AsNoTracking().FirstOrDefaultAsync(n => n.NurseId == nurseId);
+            return Ok(ToDoseDTO(dose));
+        }
+
+        // GET: api/patients/{patientId}/medication-orders/{orderId}/administrations/{administrationId}/response
+        [HttpGet("medication-orders/{orderId:int}/administrations/{administrationId:int}/response")]
+        [Authorize(Roles = "Admin, Instructor, Nurse")]
+        public async Task<ActionResult<MarResponseDTO>> GetResponse(int patientId, int orderId, int administrationId)
+        {
+            var campusId = await GetUserCampusIdAsync();
+            if (campusId == null)
+                return Unauthorized("Campus not found for user.");
+
+            var patientExists = await _context.Patients
+                .AnyAsync(p => p.PatientId == patientId && p.CampusId == campusId.Value);
+            if (!patientExists)
+                return NotFound("Patient not found");
+
+            var dose = await _context.MedicationAdministrations
+                .AsNoTracking()
+                .Include(a => a.ResponseByNurse)
+                .FirstOrDefaultAsync(a => a.AdministrationId == administrationId
+                    && a.MedicationOrderId == orderId
+                    && a.MedicationOrder!.PatientId == patientId);
+            if (dose == null)
+                return NotFound("Dose not found");
+
+            var response = ToDoseDTO(dose).Response;
+            if (response == null)
+                return NotFound("No response recorded yet.");
+
+            return Ok(response);
+        }
+
+        // POST: api/patients/{patientId}/medication-orders/{orderId}/discontinue
+        [HttpPost("medication-orders/{orderId:int}/discontinue")]
+        [Authorize(Roles = "Admin, Instructor")]
+        public async Task<ActionResult<MarOrderDTO>> DiscontinueOrder(int patientId, int orderId, [FromBody] MedicationOrderDiscontinueDTO request)
+        {
+            var campusId = await GetUserCampusIdAsync();
+            if (campusId == null)
+                return Unauthorized("Campus not found for user.");
+
+            var patientExists = await _context.Patients
+                .AnyAsync(p => p.PatientId == patientId && p.CampusId == campusId.Value);
+            if (!patientExists)
+                return NotFound("Patient not found");
+
+            var order = await _context.MedicationOrders
+                .Include(o => o.Drug)
+                .Include(o => o.OrderedByNurse)
+                .FirstOrDefaultAsync(o => o.MedicationOrderId == orderId && o.PatientId == patientId);
+            if (order == null)
+                return NotFound("Order not found");
+
+            if (!TryGetNurseId(out int nurseId))
+                return Unauthorized("Nurse record not found.");
+
+            var now = DateTime.UtcNow;
+            var discontinuedAt = request.DiscontinuedAt?.ToUniversalTime() ?? now;
+
+            // Latest charted dose on this order, any status (null if none)
+            var charted = _context.MedicationAdministrations
+                .Where(a => a.MedicationOrderId == orderId);
+            var lastGivenAt = await charted.Where(a => a.GivenAt != null).MaxAsync(a => a.GivenAt);
+            var lastDueAt = await charted.Where(a => a.DueAt != null).MaxAsync(a => a.DueAt);
+
+            // Blocks (400): collect them all
+            var errors = new List<string>();
+
+            if (order.DiscontinuedAt != null)
+                errors.Add("This order is already discontinued.");
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                errors.Add("reason is required.");
+            // one minute of slack for clocks being slightly off
+            if (discontinuedAt > now.AddMinutes(1))
+                errors.Add("discontinuedAt can't be in the future.");
+            if (discontinuedAt < order.StartAt)
+                errors.Add("discontinuedAt can't be before the order started.");
+            
+            if ((lastGivenAt != null && discontinuedAt < lastGivenAt) || (lastDueAt != null && discontinuedAt <= lastDueAt))
+                errors.Add("discontinuedAt can't be before a dose that's already charted.");
+
+            if (errors.Count > 0)
+                return BadRequest(new { errors });
+
+            order.DiscontinuedAt = discontinuedAt;
+            order.DiscontinuedByNurseId = nurseId;
+            order.DiscontinueReason = request.Reason!.Trim();
+
+            await _context.SaveChangesAsync();
+
+            order.DiscontinuedByNurse = await _context.Nurses.AsNoTracking().FirstOrDefaultAsync(n => n.NurseId == nurseId);
+            return Ok(ToOrderDTO(order));
+        }
+
         // Mapping
 
         private static MarOrderDTO ToOrderDTO(MedicationOrder order)
@@ -443,6 +610,8 @@ namespace NursingEducationalBackend.Controllers
                 MaxDosesPer24Hours = order.MaxDosesPer24Hours,
                 InstructorNote = order.InstructorNote,
                 StartAt = AtlanticTime.AsUtc(order.StartAt),
+                DiscontinueReason = order.DiscontinueReason,
+                DiscontinuedBy = order.DiscontinuedByNurseId == null ? null : ToNurseDTO(order.DiscontinuedByNurse, order.DiscontinuedByNurseId.Value),
                 DiscontinuedAt = AtlanticTime.AsUtc(order.DiscontinuedAt),
                 OrderedBy = ToNurseDTO(order.OrderedByNurse, order.OrderedByNurseId),
             };

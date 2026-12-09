@@ -31,6 +31,9 @@ namespace NursingEducationalBackend.DTOs
         public DateTime? DiscontinuedAt { get; set; }
         public MarNurseDTO OrderedBy { get; set; } = null!;
 
+        public string? DiscontinueReason { get; set; }
+        public MarNurseDTO? DiscontinuedBy { get; set; }
+
         // Scheduled orders only
         public List<MarSlotDTO> Slots { get; set; } = new();
 
@@ -125,4 +128,20 @@ namespace NursingEducationalBackend.DTOs
         public int RotationId { get; set; }
         public List<string> WarningsOverridden { get; set; } = new(); // warnings the student confirmed
     }
+
+    public class AdministrationResponseDTO
+    {
+        public string? Effective { get; set; } // Effective / PartiallyEffective / NotEffective
+        public int? PainScore { get; set; }
+        public string? Comment { get; set; }
+        public DateTime? RespondedAt { get; set; } 
+    }
+
+    // POST /api/patients/{id}/medication-orders/{orderId}/discontinue
+    public class MedicationOrderDiscontinueDTO
+    {
+        public string? Reason { get; set; } // required
+        public DateTime? DiscontinuedAt { get; set; } // defaults to now
+    }
 }
+

@@ -170,6 +170,7 @@ These are mistakes the student can't chart past.
 - `rotationId` does not exist
 - `givenAt` is missing, in the future, before the order started, or after it was discontinued
 - `Given` without a `doseGiven` above 0, or `NotGiven` without a `notGivenReason`
+- `doseGiven` is more than the order allows (above `doseMax`, or above `dose` when there's no range)
 - Scheduled: `dueAt` is missing or not one of the order's due times, the slot is already charted (double charting), or `prnReason` is set
 - PRN: `dueAt` is set, `status` is not `Given`, `prnReason` is missing or not one of the order's `prnReasons`, or the dose would go over `maxDosesPer24Hours` (counts Given doses in the 24 hours before `givenAt`)
 
@@ -181,7 +182,7 @@ These might be on purpose, so the student can confirm and chart anyway.
 
 | Warning | When |
 |---|---|
-| `Dose differs from order` | `doseGiven` is outside `dose` to `doseMax` (or not equal to `dose` when there's no range) |
+| `Dose differs from order` | `doseGiven` is less than `dose` (for example a partial dose). More than ordered is blocked, not warned |
 | `Given outside the 1 hour window` | Scheduled: `givenAt` is more than 60 minutes before or after `dueAt` |
 | `PRN too soon` | PRN: another Given dose is less than `minIntervalMinutes` away |
 
@@ -190,6 +191,53 @@ These might be on purpose, so the student can confirm and chart anyway.
 ```
 
 To chart anyway, show the warnings to the student, then send the same request again with them in `warningsOverridden`. They are saved on the dose, so instructors can see what was overridden.
+
+## 5. `PUT /api/patients/{id}/medication-orders/{orderId}/administrations/{administrationId}/response`
+
+Roles: Nurse, Instructor, Admin. Records (or updates) the patient's response to a Given dose.
+
+```json
+{
+  "effective": "PartiallyEffective",
+  "painScore": 4,
+  "comment": "Pain down from 7 to 4.",
+  "respondedAt": "2026-11-05T14:30:00Z"
+}
+```
+
+- `effective` (required): `Effective`, `PartiallyEffective` or `NotEffective`.
+- `painScore` (optional): 0 to 10.
+- `respondedAt` (optional): defaults to now.
+- Who recorded it comes from the sign-in, not the body.
+
+Returns `200` with the dose (same shape as `slots[].dose` / `prnDoses[]`), now with `response` filled in. Saving again replaces the whole response, so send every field when updating. A missing `painScore` or `comment` is saved as empty.
+
+`400` if: the dose isn't `Given`, `effective` is missing or not one of the three values, `painScore` isn't 0 to 10, or `respondedAt` is in the future or before `givenAt`.
+`404` if the patient, order or dose doesn't exist (or isn't on your campus).
+
+`GET` on the same URL returns just the `response` object, or `404` if none is recorded yet.
+
+## 6. `POST /api/patients/{id}/medication-orders/{orderId}/discontinue`
+
+Roles: Admin, Instructor. Stops an order. The order is kept (not deleted) so its history stays on the MAR.
+
+```json
+{
+  "reason": "No longer needed. Pain controlled.",
+  "discontinuedAt": "2026-12-07T15:00:00Z"
+}
+```
+
+- `reason` (required).
+- `discontinuedAt` (optional): defaults to now.
+- Who discontinued it comes from the sign-in, not the body.
+
+Returns `200` with the order (same shape as an entry in `orders`), now with `discontinuedAt`, `discontinueReason` and `discontinuedBy` filled in. Every order in `GET /mar` also has `discontinueReason` and `discontinuedBy` (null until discontinued).
+
+After discontinuing, `GET /mar` shows no slots after `discontinuedAt`, the order no longer appears on later days, and charting a dose after `discontinuedAt` is blocked (`400`).
+
+`400` if: the order is already discontinued, `reason` is missing, or `discontinuedAt` is in the future, before the order started, or before a dose that's already charted (any status, including a scheduled slot's due time).
+`404` if the patient or order doesn't exist (or isn't on your campus).
 
 ## Frontend: using the sample before the backend is ready
 
