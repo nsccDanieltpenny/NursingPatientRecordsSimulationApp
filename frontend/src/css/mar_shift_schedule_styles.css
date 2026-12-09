@@ -7,6 +7,77 @@ span#due-now i {
   --bs-btn-font-size: 0.75rem;
 }
 
+/* medication column: name and dose, then small grey detail lines */
+.med-col {
+  min-width: 280px;
+}
+.time-col {
+  width: 136px;
+  min-width: 124px;
+}
+.med-cell {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+}
+.med-meta {
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+  line-height: 1.4;
+}
+/* instructor note: one line with "..." so it doesn't widen the column; click to open */
+.med-note {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 340px;
+  margin-top: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-left: 3px solid #3d7fb8;
+  border-radius: 0 4px 4px 0;
+  background: var(--bs-tertiary-bg);
+  color: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.med-note[aria-expanded] {
+  cursor: pointer;
+}
+.med-note[aria-expanded]:hover {
+  background: var(--bs-secondary-bg);
+}
+.med-note-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.med-note.open .med-note-text {
+  white-space: normal;
+}
+
+/* slot cards: same size in every cell, text centred */
+.slot-card {
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.slot-sub {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.slot-flag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
 /* slot not due yet: light border so it reads as a button */
 .due-slot {
   border-color: #dee2e6 !important;

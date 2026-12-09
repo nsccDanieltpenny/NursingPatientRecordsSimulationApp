@@ -20,6 +20,16 @@ const ShiftSchedule = () => {
   const [openSlot, setOpenSlot] = useState(null);
   const [activeView, setActiveView] = useState("Scheduled");
 
+  // order ids whose notes are opened up to full length
+  const [openNotes, setOpenNotes] = useState(() => new Set());
+  const toggleNote = (orderId) =>
+    setOpenNotes((prev) => {
+      const next = new Set(prev);
+      if (next.has(orderId)) next.delete(orderId);
+      else next.add(orderId);
+      return next;
+    });
+
   // current time, updated every minute so "due now" and "overdue" stay right
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -110,6 +120,58 @@ const ShiftSchedule = () => {
     }
   };
 
+  // ---- display helpers (24-hour times throughout) ----
+  const fmtTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  // "Nov 22, 00:00"
+  const fmtDateTime = (iso) =>
+    new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + fmtTime(iso);
+  // "25 mg" or "650–975 mg"
+  const fmtDose = (order) => `${order.dose}${order.doseMax ? "–" + order.doseMax : ""} ${order.doseUnit}`;
+  // "Oakes, Shelby" from "Oakes,Shelby"
+  const fmtName = (name) => name?.replace(/,\s*/, ", ") ?? "";
+  // 240 -> "4 h", 90 -> "90 min"
+  const fmtInterval = (min) => (min % 60 === 0 ? `${min / 60} h` : `${min} min`);
+
+  // drug name and dose on one line, buttons on the right
+  const orderTitle = (order, actions) => (
+    <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+      <div>
+        <span className="fw-bold">{order.drug.genericName}</span>{" "}
+        <span className="text-nowrap">{fmtDose(order)}</span>
+      </div>
+      {actions && <div className="d-flex gap-1 flex-shrink-0">{actions}</div>}
+    </div>
+  );
+
+  // note on one line; click to show all of it (the chart panel always shows the full note)
+  const orderNote = (order) => {
+    if (!order.instructorNote) return null;
+    const open = openNotes.has(order.medicationOrderId);
+    const long = order.instructorNote.length > 40;
+    return (
+      <button
+        type="button"
+        className={`med-note ${open ? "open" : ""}`}
+        onClick={() => long && toggleNote(order.medicationOrderId)}
+        aria-expanded={long ? open : undefined}
+        title={long && !open ? order.instructorNote : undefined}
+      >
+        <span className="med-note-text"><b>Note:</b> {order.instructorNote}</span>
+        {long && <i className={`bi ${open ? "bi-chevron-up" : "bi-chevron-down"} ms-1`} aria-hidden="true" />}
+      </button>
+    );
+  };
+
+  const discontinueButton = (order) => (
+    <button
+      type="button"
+      className="btn btn-sm btn-outline-danger py-0 px-2"
+      onClick={() => handleDiscontinue(order)}
+    >
+      Discontinue
+    </button>
+  );
+
   return (
     <div className='container mt-4'>
       <div className="d-flex align-items-center gap-3 mb-3">
@@ -189,8 +251,8 @@ const ShiftSchedule = () => {
             <Table borderless responsive className='m-0'>
               <thead>
                 <tr key='head'>
-                  <th scope="col" className='col-5'>Medication</th>
-                  {activeView === "Scheduled" && ordersTimes ? ordersTimes.map(time => <th key={time} scope="col" className='text-center col-2 border-start'>{time}</th>) : ''}
+                  <th scope="col" className='med-col'>Medication</th>
+                  {activeView === "Scheduled" && ordersTimes ? ordersTimes.map(time => <th key={time} scope="col" className='text-center border-start time-col'>{time}</th>) : ''}
                 </tr>
               </thead>
               <tbody>
@@ -204,90 +266,66 @@ const ShiftSchedule = () => {
                 {/* ---------------- SCHEDULED ---------------- */}
                 {activeView === "Scheduled" && scheduledOrders.map((order) => (
                   <tr key={order.medicationOrderId} className="border-top">
-                    <td>
-                      <b>{order.drug.genericName}</b>
-                      <div>
-                        {order.dose}{order.doseMax ? "–" + order.doseMax : ""} {order.doseUnit}, {order.route}, {order.form}, {order.frequency}
-                        {order.dueTimes.length ? `, ${order.dueTimes.map((d) => `@${d}`).join(" & ")}` : ""}
-                        {" · started "}
-                        {new Date(order.startAt).toLocaleDateString("en-US", {
-                          month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
-                        }).replace(",", "")}
-                      </div>
-                      {order.instructorNote && (
-                        <div className="small text-body-secondary"><b>Note:</b> {order.instructorNote}</div>
-                      )}
-                      {canDiscontinue && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-danger mt-1"
-                          onClick={() => handleDiscontinue(order)}
-                        >
-                          Discontinue
-                        </button>
-                      )}
+                    <td className="med-cell">
+                      {orderTitle(order, canDiscontinue && discontinueButton(order))}
+                      <div className="med-meta">{order.route} · {order.form} · {order.frequency}</div>
+                      <div className="med-meta text-nowrap">Started {fmtDateTime(order.startAt)}</div>
+                      {orderNote(order)}
                     </td>
                     {ordersTimes?.length ? ordersTimes.map((time) => {
                       const slot = order.slots.find((s) => s.dueTime === time);
 
-                      let className = ''
-                      let card = []
-                      let dueLabel = 'Due'
-                      if (slot) {
-                        if (slot?.dose) {
-                          if (slot?.dose?.status === 'Given') {
-                            const dosegiven = `${slot?.dose?.doseGiven} ${order.doseUnit}`
-                            const status = `${slot?.dose?.status} ${slot?.dose?.chartedAt &&
-                              new Date(slot.dose.chartedAt).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                                hour12: false,
-                              })}`
-                            const chartedBy = slot.dose.chartedBy?.fullName?.replace(/,\s*/, ", ") ?? '';
-                            if (!slot.dose.response) {
-                              className = style.responseDue;
-                              card.push(dosegiven, status, chartedBy, 'Response due');
-                            } else {
-                              className = style.given;
-                              card.push(dosegiven, status, chartedBy);
-                            }
-                          }
-                          else if (slot?.dose?.status === 'NotGiven') {
-                            className = style.notGiven
-                            card.push('Not Given')
-                          }
+                      // card colour and the lines shown in it
+                      let className = '';
+                      let lines = [];
+                      if (slot?.dose?.status === 'Given') {
+                        const dose = slot.dose;
+                        className = dose.response ? style.given : style.responseDue;
+                        lines = [
+                          { text: `Given ${fmtTime(dose.givenAt ?? dose.chartedAt)}`, cls: 'fw-semibold' },
+                          { text: `${dose.doseGiven} ${order.doseUnit}` },
+                          { text: fmtName(dose.chartedBy?.fullName), cls: 'slot-sub' },
+                        ];
+                        if (!dose.response) lines.push({ text: 'Response due', cls: 'slot-flag' });
+                      } else if (slot?.dose?.status === 'NotGiven') {
+                        className = style.notGiven;
+                        lines = [
+                          { text: 'Not given', cls: 'fw-semibold' },
+                          { text: slot.dose.notGivenReason, cls: 'slot-sub' },
+                          { text: fmtName(slot.dose.chartedBy?.fullName), cls: 'slot-sub' },
+                        ];
+                      } else if (slot) {
+                        // not charted yet: due now within 60 minutes either side, overdue after that
+                        const minutesFromDue = (now - new Date(slot.dueAt).getTime()) / 60000;
+                        if (minutesFromDue > 60 || minutesFromDue >= -60) {
+                          const overdue = minutesFromDue > 60;
+                          className = overdue ? style.overdue : style.dueNow;
+                          lines = [
+                            { text: overdue ? 'Overdue' : 'Due now', cls: 'fw-semibold' },
+                            { text: fmtDose(order) },
+                          ];
                         } else {
-                          // not charted yet: due now within 60 minutes either side, overdue after that
-                          const minutesFromDue = (now - new Date(slot.dueAt).getTime()) / 60000;
-                          if (minutesFromDue > 60) {
-                            className = style.overdue;
-                            dueLabel = 'Overdue';
-                          } else if (minutesFromDue >= -60) {
-                            className = style.dueNow;
-                            dueLabel = 'Due now';
-                          } else {
-                            className = style.due;
-                          }
+                          // upcoming: dose and time only, like the OPOR MAR (no status word)
+                          className = style.due;
+                          lines = [
+                            { text: fmtDose(order), cls: 'fw-semibold' },
+                            { text: `@${time}`, cls: 'slot-sub' },
+                          ];
                         }
                       }
-                      return <td key={order.medicationOrderId + time} className='border-start'>
-                        {order.dueTimes.includes(time) ?
+
+                      return <td key={order.medicationOrderId + time} className='border-start align-middle'>
+                        {slot ?
                           <button
                             type="button"
-                            className={`slot-btn w-100 border-0 bg-transparent p-0 ${className}`}
+                            className="slot-btn w-100 border-0 bg-transparent p-0"
                             onClick={() => setOpenSlot({ order, slot })}
                             aria-label={`Open details for ${order.drug.genericName} at ${time}`}
                           >
-                            <div className={className + ' text-nowrap text-center p-1'}>
-                              {slot && !slot.dose ? (
-                                <>
-                                  <div className={dueLabel !== 'Due' ? 'fw-semibold' : ''}>{dueLabel}</div>
-                                  <div>@{time}</div>
-                                  <div>{order.dose}{order.doseMax ? "–" + order.doseMax : ""} {order.doseUnit}</div>
-                                </>
-                              ) : (
-                                card.map((i, idx) => <div key={`${order.medicationOrderId}-${time}-${idx}`}>{i}</div>)
-                              )}
+                            <div className={`${className} slot-card`}>
+                              {lines.filter((l) => l.text).map((l, idx) => (
+                                <div key={`${order.medicationOrderId}-${time}-${idx}`} className={l.cls}>{l.text}</div>
+                              ))}
                             </div>
                           </button>
                           : ''}
@@ -299,44 +337,32 @@ const ShiftSchedule = () => {
                 {/* ---------------- PRN ---------------- */}
                 {activeView === "PRN" && prnOrders.map((order) => (
                   <tr key={order.medicationOrderId} className="border-top">
-                    <td>
-                      <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                        <div>
-                          <b>{order.drug.genericName}</b>
-                          <div>
-                            {order.dose}{order.doseMax ? "–" + order.doseMax : ""} {order.doseUnit}, {order.route}, {order.form}, {order.frequency}
-                            {order.prnReasons.length ? ` · PRN for ${order.prnReasons.join(", ")}` : ""}
-                            {order.minIntervalMinutes ? ` · min interval ${order.minIntervalMinutes} min` : ""}
-                          </div>
-                          {order.instructorNote && (
-                            <div className="small text-body-secondary"><b>Note:</b> {order.instructorNote}</div>
-                          )}
-                          {order.lastGivenAt && (
-                            <div className="small text-muted">
-                              Last given {new Date(order.lastGivenAt).toLocaleString("en-US", {
-                                month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
-                              })}
-                              {order.nextAllowedAt && ` · next allowed ${new Date(order.nextAllowedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}`}
-                            </div>
-                          )}
-                          {canDiscontinue && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger mt-1"
-                              onClick={() => handleDiscontinue(order)}
-                            >
-                              Discontinue
-                            </button>
-                          )}
-                        </div>
+                    <td className="med-cell">
+                      {orderTitle(order, <>
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-primary"
+                          className="btn btn-sm btn-outline-primary py-0 px-2"
                           onClick={() => setOpenSlot({ order, slot: { dueTime: null, dueAt: null, dose: null }, prn: true })}
                         >
                           Chart PRN
                         </button>
-                      </div>
+                        {canDiscontinue && discontinueButton(order)}
+                      </>)}
+                      <div className="med-meta">{order.route} · {order.form} · {order.frequency}</div>
+                      {(order.prnReasons.length > 0 || order.minIntervalMinutes) && (
+                        <div className="med-meta">
+                          {order.prnReasons.length > 0 && `For ${order.prnReasons.join(", ").toLowerCase()}`}
+                          {order.prnReasons.length > 0 && order.minIntervalMinutes && " · "}
+                          {order.minIntervalMinutes && `at least ${fmtInterval(order.minIntervalMinutes)} apart`}
+                        </div>
+                      )}
+                      {order.lastGivenAt && (
+                        <div className="med-meta">
+                          Last given {fmtDateTime(order.lastGivenAt)}
+                          {order.nextAllowedAt && ` · next allowed ${fmtTime(order.nextAllowedAt)}`}
+                        </div>
+                      )}
+                      {orderNote(order)}
 
                       {/* list of past PRN doses for this order */}
                       {order.prnDoses.length > 0 && (
@@ -355,10 +381,8 @@ const ShiftSchedule = () => {
                                   prn: true,
                                 })}
                               >
-                                <span className="fw-semibold">{dose.status}</span>
-                                {" · "}{new Date(dose.givenAt).toLocaleString("en-US", {
-                                  month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
-                                })}
+                                <span className="fw-semibold">{dose.status === "NotGiven" ? "Not given" : dose.status}</span>
+                                {" · "}{fmtDateTime(dose.givenAt)}
                                 {dose.prnReason && ` · ${dose.prnReason}`}
                                 {dose.doseGiven != null && ` · ${dose.doseGiven} ${order.doseUnit}`}
                                 {dose.status === "Given" && !dose.response && " · Response due"}
@@ -373,24 +397,20 @@ const ShiftSchedule = () => {
 
                 {/* ---------------- DISCONTINUED ---------------- */}
                 {activeView === "Discontinued" && discontinuedOrders.map((order) => (
-                  <tr key={order.medicationOrderId} className="border-top text-muted">
-                    <td colSpan={1 + (ordersTimes?.length || 0)}>
-                      <b className="text-decoration-line-through">{order.drug.genericName}</b>
+                  <tr key={order.medicationOrderId} className="border-top">
+                    <td className="med-cell text-body-secondary">
                       <div>
-                        {order.dose}{order.doseMax ? "–" + order.doseMax : ""} {order.doseUnit}, {order.route}, {order.form}, {order.frequency}
-                        {order.discontinuedAt && (
-                          <> · discontinued {new Date(order.discontinuedAt).toLocaleString("en-US", {
-                            month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
-                          })}</>
-                        )}
+                        <span className="fw-bold text-decoration-line-through">{order.drug.genericName}</span>{" "}
+                        <span className="text-nowrap">{fmtDose(order)}</span>
                       </div>
-                      {(order.discontinueReason || order.discontinuedBy?.fullName) && (
-                        <div className="small">
-                          {order.discontinueReason && <>Reason: {order.discontinueReason}</>}
-                          {order.discontinueReason && order.discontinuedBy?.fullName && " · "}
-                          {order.discontinuedBy?.fullName && <>By {order.discontinuedBy.fullName.replace(/,\s*/, ", ")}</>}
+                      <div className="med-meta">{order.route} · {order.form} · {order.frequency}</div>
+                      {order.discontinuedAt && (
+                        <div className="med-meta">
+                          Discontinued {fmtDateTime(order.discontinuedAt)}
+                          {order.discontinuedBy?.fullName && ` by ${fmtName(order.discontinuedBy.fullName)}`}
                         </div>
                       )}
+                      {order.discontinueReason && <div className="med-meta">Reason: {order.discontinueReason}</div>}
                     </td>
                   </tr>
                 ))}
