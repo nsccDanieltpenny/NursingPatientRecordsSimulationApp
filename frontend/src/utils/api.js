@@ -279,4 +279,20 @@ export const saveResponse = async (patientId, orderId, administrationId, body) =
   return response.data;
 };
 
+// MAR: discontinue an order (contract: docs/MAR-API.md). Admin/Instructor only.
+export const discontinueMedicationOrder = async (patientId, orderId, body) => {
+  if (import.meta.env.VITE_USE_MOCK_MAR === "true") {
+    return {
+      medicationOrderId: orderId,
+      ...body,
+      discontinuedAt: new Date().toISOString(),
+    };
+  }
+  const response = await api.post(
+    `/api/patients/${patientId}/medication-orders/${orderId}/discontinue`,
+    body,
+  );
+  return response.data;
+};
+
 export default api;
