@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import SidePanel from "../../components/SidePanel";
 import { useUser } from '../../context/UserContext';
 import "../../css/mar_shift_schedule_styles.css";
-import axios, { getMar } from "../../utils/api";
+import axios, { getMar, discontinueMedicationOrder } from "../../utils/api";
 
 // shift schedule page for one patient
 const ShiftSchedule = () => {
@@ -326,3 +326,27 @@ const style = {
   overdue: 'bg-danger-subtle border-danger rounded border border-2',
   responseDue: 'bg-warning-subtle border-warning rounded border border-2',
 }
+
+const handleDiscontinue = async (order) => {
+  const reason = window.prompt(
+    `Discontinue ${order.drug.genericName}? Enter a reason:`
+  );
+  if (reason == null) return;
+  if (!reason.trim()) {
+    alert('A reason is required.');
+    return;
+  }
+  try {
+    await discontinueMedicationOrder(id, order.medicationOrderId, {
+      reason: reason.trim(),
+    });
+    await fetchPatientMAR();
+  } catch (err) {
+    const res = err.response;
+    alert(
+      res?.status === 400 && res.data?.errors
+        ? res.data.errors.join('\n')
+        : 'Could not discontinue the order. Try again.'
+    );
+  }
+};
