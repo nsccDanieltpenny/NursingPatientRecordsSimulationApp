@@ -7,6 +7,39 @@ span#due-now i {
   --bs-btn-font-size: 0.75rem;
 }
 
+/* patient banner: who the MAR is for, allergies always visible */
+.patient-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-tertiary-bg);
+  font-size: 0.875rem;
+}
+.allergy-flag {
+  color: #b02a37;
+  font-weight: 600;
+}
+.allergy-none {
+  color: var(--bs-secondary-color);
+}
+
+/* the time column closest to now, like OPOR's yellow column */
+.time-col.current-col {
+  background: #fff3cd;
+}
+
+/* discontinued orders: greyed out but still readable */
+.discontinued-row .med-cell {
+  color: var(--bs-secondary-color);
+}
+.discontinued-row .slot-card {
+  opacity: 0.75;
+}
+
 /* medication column: name and dose, then small grey detail lines */
 .med-col {
   min-width: 280px;
