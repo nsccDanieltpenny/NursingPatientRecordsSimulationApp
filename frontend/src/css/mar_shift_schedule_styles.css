@@ -7,12 +7,31 @@ span#due-now i {
   --bs-btn-font-size: 0.75rem;
 }
 
+/* slot not due yet: light border so it reads as a button */
+.due-slot {
+  border-color: #dee2e6 !important;
+}
+
+/* due now (within 60 min): dashed blue, same as the key */
+.due-now-slot {
+  border-color: #3d8fdb !important;
+  border-style: dashed !important;
+  background-color: #eaf3fc;
+}
+
 /* clickable slot wrapper keeps cell look, adds pointer + hover */
 .slot-btn {
   cursor: pointer;
 }
+.slot-btn > div {
+  transition: box-shadow 0.12s ease, transform 0.08s ease, filter 0.12s ease;
+}
 .slot-btn:hover > div {
   filter: brightness(0.96);
+  box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.35);
+}
+.slot-btn:active > div {
+  transform: scale(0.97);
 }
 .slot-btn:focus-visible {
   outline: 2px solid var(--bs-primary);

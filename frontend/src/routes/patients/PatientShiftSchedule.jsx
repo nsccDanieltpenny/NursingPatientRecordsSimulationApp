@@ -20,6 +20,13 @@ const ShiftSchedule = () => {
   const [openSlot, setOpenSlot] = useState(null);
   const [activeView, setActiveView] = useState("Scheduled");
 
+  // current time, updated every minute so "due now" and "overdue" stay right
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   // discontinue dialog: the order being stopped (null when closed)
   const [discontinueOrder, setDiscontinueOrder] = useState(null);
   const [discontinueReason, setDiscontinueReason] = useState("");
@@ -225,6 +232,7 @@ const ShiftSchedule = () => {
 
                       let className = ''
                       let card = []
+                      let dueLabel = 'Due'
                       if (slot) {
                         if (slot?.dose) {
                           if (slot?.dose?.status === 'Given') {
@@ -249,7 +257,17 @@ const ShiftSchedule = () => {
                             card.push('Not Given')
                           }
                         } else {
-                          card.push('Due')
+                          // not charted yet: due now within 60 minutes either side, overdue after that
+                          const minutesFromDue = (now - new Date(slot.dueAt).getTime()) / 60000;
+                          if (minutesFromDue > 60) {
+                            className = style.overdue;
+                            dueLabel = 'Overdue';
+                          } else if (minutesFromDue >= -60) {
+                            className = style.dueNow;
+                            dueLabel = 'Due now';
+                          } else {
+                            className = style.due;
+                          }
                         }
                       }
                       return <td key={order.medicationOrderId + time} className='border-start'>
@@ -263,7 +281,7 @@ const ShiftSchedule = () => {
                             <div className={className + ' text-nowrap text-center p-1'}>
                               {slot && !slot.dose ? (
                                 <>
-                                  <div>Due</div>
+                                  <div className={dueLabel !== 'Due' ? 'fw-semibold' : ''}>{dueLabel}</div>
                                   <div>@{time}</div>
                                   <div>{order.dose}{order.doseMax ? "–" + order.doseMax : ""} {order.doseUnit}</div>
                                 </>
@@ -447,7 +465,8 @@ export default ShiftSchedule
 const style = {
   given: 'bg-success-subtle text-success border-success rounded border border-2',
   notGiven: 'bg-secondary-subtle border-secondary rounded border border-2',
-  dueNow: '',
+  due: 'due-slot rounded border border-2',
+  dueNow: 'due-now-slot rounded border border-2',
   overdue: 'bg-danger-subtle border-danger rounded border border-2',
   responseDue: 'bg-warning-subtle border-warning rounded border border-2',
 }

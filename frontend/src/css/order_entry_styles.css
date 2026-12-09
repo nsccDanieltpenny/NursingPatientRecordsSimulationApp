@@ -1,4 +1,10 @@
 /* order entry page, colors from the poc */
+
+/* center the page at the form's width (980px + the container's padding) */
+.container.order-entry-page {
+  max-width: 1004px;
+}
+
 .order-form {
   background: #ffffff;
   border: 1px solid #d8dfe6;
@@ -32,6 +38,47 @@
   padding: 3px 10px;
   font-size: 12.5px;
   margin: 0 6px 6px 0;
+}
+
+/* "add another time" pill: same shape as the chips, dashed until used */
+.time-chip.time-chip-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 3px 0 10px;
+  border-style: dashed;
+  vertical-align: top;
+}
+.time-chip.time-chip-add:focus-within {
+  border-style: solid;
+  border-color: #004780;
+}
+.time-chip-add .form-control {
+  width: 44px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 12.5px;
+  line-height: inherit;
+  min-height: 0;
+}
+.time-chip-add .form-control.is-invalid {
+  background-image: none;
+  color: #dc3545;
+}
+.time-chip-add-btn {
+  border: 0;
+  border-radius: 999px;
+  background: #004780;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 8px;
+  line-height: 1.5;
+}
+.time-chip-add-btn:disabled {
+  background: #b9c4cf;
 }
 
 .time-chip.selected {
