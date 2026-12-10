@@ -10,7 +10,7 @@ import {
   useTheme
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import DeveloperCredits from "../../components/DeveloperCredits.jsx";
 import { BedGrid } from "../../components/home_components/BedGrid.jsx";
 import RotationSelection from "../../components/RotationSelection.jsx";
@@ -30,6 +30,7 @@ const Patients = () => {
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const theme = useTheme();
   const [assessmentsCount, setAssessmentsCount] = useState(0);
   const { beds, clearBed, fetchBeds } = useBedService();
@@ -233,6 +234,15 @@ const Patients = () => {
       window.removeEventListener("adminCampusChanged", handleCampusChange);
   }, [fetchBeds]);
 
+
+  // Sent here from a patient page with no rotation or shift picked in this tab:
+  // once both are picked, go back to that page
+  useEffect(() => {
+    const from = location.state?.from;
+    if (rotation && selectedShift && from) {
+      navigate(from, { replace: true });
+    }
+  }, [rotation, selectedShift, location.state, navigate]);
 
   // Fetch the shift and rotation from sessionStorage when the component mounts
   useEffect(() => {
