@@ -68,14 +68,11 @@ const InstructorProfile = () => {
     try {
       const response = await axios.get(`api/Instructor`);
       const data = response.data;
-      console.log("Instructor data response:", data);
 
       const validList = data.filter(inst => inst.isValid);
       const invalidList = data.filter(inst => !inst.isValid);
       setValidInstructors(validList);
       setInvalidInstructors(invalidList);
-      console.log("Valid Instructors:", validList);
-      console.log("Invalid Instructors:", invalidList);
     } catch (error) {
       console.error('Error fetching available instructors:', error);
     }

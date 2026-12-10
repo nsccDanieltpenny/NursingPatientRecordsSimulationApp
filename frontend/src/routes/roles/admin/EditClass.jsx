@@ -17,11 +17,9 @@ export default function EditClass() {
       try {
         const classRes = await axios.get(`/api/classes/${id}`);
         const classData = classRes.data;
-        console.log(classData)
 
         // fetch instructor
         const instructorRes = await axios.get(`/api/Instructor/${classData.instructorId}`);
-        console.log("instructor info: ", instructorRes.data)
         setClassInfo(classData);
         setEditForm({
           ...classData,
@@ -50,15 +48,10 @@ export default function EditClass() {
 
 
     try {
-      console.log(payload)
       await axios.put(`/api/classes/${payload.classId}`, payload);
       navigate(`/admin`);
     } catch (err) {
       console.error("Error updating class:", err);
-      if (err.response) {
-        console.log("Backend error:", err.response.data);
-      }
-
     }
 
   };

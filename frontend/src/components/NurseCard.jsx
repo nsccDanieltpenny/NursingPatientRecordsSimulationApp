@@ -8,7 +8,6 @@ export default function NurseCard(){
 
     const {user} = useUser()
     const [classInfo, setClassInfo] = useState(null);
-    console.log(user)
 
     useEffect(()=>{
         fetchClassInfo()
@@ -18,7 +17,6 @@ export default function NurseCard(){
     const fetchClassInfo = async () =>{
         try {
             const response = await axios.get(`/api/classes/${user.classId}`)
-            console.log("Class id response: ", response.data);
             setClassInfo(response.data)
     
         }catch(error){

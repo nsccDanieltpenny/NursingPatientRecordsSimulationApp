@@ -273,16 +273,14 @@ const PatientForm = () => {
                 try {
                     const response = await uploadPatientImage(image);
                     updatedFormData.ImageFilename = response.fileName;
-                    console.log("Image uploaded successfully:", response.fileName);
                     setSnackbar({
                         open: true,
                         message: 'Image uploaded successfully.',
                         severity: 'success'
                     });
 
-                } catch (error) {
+                } catch {
                     setIsLoading(false);
-                    console.log("Error uploading image: ", error);
                     setSnackbar({
                         open: true,
                         message: 'Failed to create patient: error when uploading image.',
@@ -306,7 +304,6 @@ const PatientForm = () => {
 
             // ------- POST PATIENT TO BACKEND ------
             try {
-                console.log("formdata", updatedFormData);
                 const response = await axios.post(`/api/patients/create`, updatedFormData);
 
                 setSnackbar({

@@ -36,7 +36,6 @@ export default function AssessmentCalendarViewer() {
           classIds: user.classId
         }
       });
-      console.log("records ", res.data);
       setAssessments(res.data);
     } catch (err) {
       console.error(err);
@@ -89,7 +88,6 @@ export default function AssessmentCalendarViewer() {
             selectedDates={selectedDates}
             groupedData={groupedData}
             onViewAssessments={(submissions) => {
-              console.log("view assessment ", submissions)
               setSelectedData(submissions);
               setIsModalOpen(true);
             }}

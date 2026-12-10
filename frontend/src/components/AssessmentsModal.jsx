@@ -44,7 +44,6 @@ const AssessmentModal = ({ isOpen, onClose, data, mode = "records" }) => {
   };
 
   const renderForm = (data) => {
-    console.log("form data", data)
     return (
       <div className="form-grid">
         {Object.entries(data).map(([key, value]) => (

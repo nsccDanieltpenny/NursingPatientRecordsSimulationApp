@@ -24,7 +24,6 @@ const ClassCard = ({ classData, onClick, onDelete }) => {
 
   const handleEditClick = (e) =>{
     e.stopPropagation();
-    console.log(classData)
     navigate(`/admin/class/edit/${classData?.id}`);
   }
 

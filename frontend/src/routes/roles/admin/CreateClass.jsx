@@ -38,7 +38,6 @@ const CreateClass = () => {
     const fetchCampuses = async () => {
       try {
         const res = await axios.get('/api/campus');
-        console.log("Campus response ", res.data)
         setCampuses(res.data);
       } catch (err) {
         console.error("Failed to load campuses", err);
@@ -78,7 +77,6 @@ const CreateClass = () => {
 
     try {
 
-      console.log("Posting formData:", formData);
       await axios.post(`/api/classes`, formData);
 
       setSnackbar({

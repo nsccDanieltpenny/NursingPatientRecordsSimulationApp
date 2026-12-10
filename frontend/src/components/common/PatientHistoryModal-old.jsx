@@ -209,7 +209,7 @@ const PatientHistoryModal = ({ isOpen, onClose, patientId }) => {
         const response = await fetch("/test.json");
         const data = await response.json();
 
-        console.log("Fetched data:", data); // Debug log
+         // Debug log
         
         // Filter by patientId from metadata
         const filteredData = data.filter(item => {
