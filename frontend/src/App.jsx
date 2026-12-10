@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Spinner from "./components/Spinner";
 import RequireAuthentication from "./routes/auth/RequireAuthentication.jsx";
 import RequireRole from "./routes/roles/RequireRole.jsx";
+import RequireRotation from "./routes/RequireRotation.jsx";
 
 const Layout = lazy(() => import("./routes/Layout.jsx"));
 
@@ -88,49 +89,52 @@ function App() {
               <Route path="" element={<Navigate to="/patients" replace />} />
               <Route path="patients">
                 <Route path="" element={<Patients />} />
-                <Route path=":id" element={<PatientProfile />} />
-                <Route path=":id/adl" element={<PatientADL />} />
-                <Route path=":id/behaviour" element={<PatientBehaviour />} />
-                <Route path=":id/cognitive" element={<PatientCognitive />} />
-                <Route
-                  path=":id/consultcurrentillness"
-                  element={<PatientConsultCurrentIllness />}
-                />
-                <Route
-                  path=":id/dischargechecklist"
-                  element={<PatientDischargeChecklist />}
-                />
-                <Route
-                  path=":id/elimination"
-                  element={<PatientElimination />}
-                />
-                <Route
-                  path=":id/labsdiagnosticsblood"
-                  element={<PatientLabsDiagnosticsBlood />}
-                />
-                <Route
-                  path=":id/mobilityandsafety"
-                  element={<PatientMobilityAndSafety />}
-                />
-                <Route path=":id/news2" element={<PatientNEWS2 />} />
-                <Route path=":id/nutrition" element={<PatientNutrition />} />
-                <Route
-                  path=":id/progressnote"
-                  element={<PatientProgressNote />}
-                />
-                <Route
-                  path=":id/acuteprogress"
-                  element={<PatientAcuteProgress />}
-                />
-                <Route
-                  path=":id/skinandsenoryaid"
-                  element={<PatientSkinSensoryAid />}
-                />
+                {/* patient pages need a rotation and shift picked in this tab */}
+                <Route element={<RequireRotation />}>
+                  <Route path=":id" element={<PatientProfile />} />
+                  <Route path=":id/adl" element={<PatientADL />} />
+                  <Route path=":id/behaviour" element={<PatientBehaviour />} />
+                  <Route path=":id/cognitive" element={<PatientCognitive />} />
+                  <Route
+                    path=":id/consultcurrentillness"
+                    element={<PatientConsultCurrentIllness />}
+                  />
+                  <Route
+                    path=":id/dischargechecklist"
+                    element={<PatientDischargeChecklist />}
+                  />
+                  <Route
+                    path=":id/elimination"
+                    element={<PatientElimination />}
+                  />
+                  <Route
+                    path=":id/labsdiagnosticsblood"
+                    element={<PatientLabsDiagnosticsBlood />}
+                  />
+                  <Route
+                    path=":id/mobilityandsafety"
+                    element={<PatientMobilityAndSafety />}
+                  />
+                  <Route path=":id/news2" element={<PatientNEWS2 />} />
+                  <Route path=":id/nutrition" element={<PatientNutrition />} />
+                  <Route
+                    path=":id/progressnote"
+                    element={<PatientProgressNote />}
+                  />
+                  <Route
+                    path=":id/acuteprogress"
+                    element={<PatientAcuteProgress />}
+                  />
+                  <Route
+                    path=":id/skinandsenoryaid"
+                    element={<PatientSkinSensoryAid />}
+                  />
 
-                <Route path=":id/shiftschedule" element={<PatientShiftSchedule />} />
-                {/* only instructor and admin can add orders */}
-                <Route element={<RequireRole roles={["Instructor", "Admin"]} />}>
-                  <Route path=":id/order" element={<PatientOrderEntry />} />
+                  <Route path=":id/shiftschedule" element={<PatientShiftSchedule />} />
+                  {/* only instructor and admin can add orders */}
+                  <Route element={<RequireRole roles={["Instructor", "Admin"]} />}>
+                    <Route path=":id/order" element={<PatientOrderEntry />} />
+                  </Route>
                 </Route>
               </Route>
             </Route>
