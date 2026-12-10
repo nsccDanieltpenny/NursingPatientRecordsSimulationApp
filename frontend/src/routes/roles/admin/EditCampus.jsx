@@ -18,7 +18,6 @@ export default function EditCampus() {
       try {
         const campusRes = await axios.get(`/api/campus/${id}`);
         const campusData = campusRes.data;
-        console.log(campusData)
 
         setCampusInfo(campusData);
 
@@ -51,15 +50,10 @@ export default function EditCampus() {
     };
 
     try {
-      console.log("payload : ", payload)
       await axios.put(`/api/campus/${payload.campusId}`, payload);
       navigate(`/admin/campuses`);
     } catch (err) {
       console.error("Error updating campus:", err);
-      if (err.response) {
-        console.log("Backend error:", err.response.data);
-      }
-
     }
 
   };

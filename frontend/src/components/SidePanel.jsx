@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 import { useUser } from '../context/UserContext';
 import { createAdministration, saveResponse } from '../utils/api';
 import PatientResponse from './PatientResponse';
+import TimeInput24, { isValidTime } from './TimeInput24';
+import { allergyText } from '../utils/marFormat';
+
+// response values from the backend, shown as words
+const RESPONSE_LABELS = {
+  Effective: "Effective",
+  PartiallyEffective: "Partially effective",
+  NotEffective: "Not effective",
+};
 const NOT_GIVEN_REASONS = [
   "Patient refused",
   "Held: vital signs outside order parameters",
@@ -19,8 +28,8 @@ const buildPanel = (order, slot) => {
   const fmtDateTime = (iso) => {
     if (!iso) return null;
     const d = new Date(iso);
-    return d.toLocaleDateString("en-US", { month: "short", day: "2-digit" }) +
-      " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
+      ", " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   };
 
   const fmtDue = slot.dueAt ? fmtDateTime(slot.dueAt) : slot.dueTime;
@@ -30,12 +39,11 @@ const buildPanel = (order, slot) => {
 
   return {
     medication: order.drug.genericName,
-    subtitle:
-      `${order.dose}${order.doseMax ? "–" + order.doseMax : ""} ${order.doseUnit}, ${order.route}, ${order.form}, ${order.frequency}` +
-      (order.dueTimes.length ? `, ${order.dueTimes.map((t) => "@" + t).join(", ")}` : "") +
-      ` · started ${started.toLocaleDateString("en-US", { month: "short", day: "2-digit" })} ` +
-      started.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }),
-    status: dose?.status ?? "Due",
+    // same layout as the shift schedule
+    dose: `${order.dose}${order.doseMax ? "–" + order.doseMax : ""} ${order.doseUnit}`,
+    subtitle: `${order.route} · ${order.form} · ${order.frequency}`,
+    started: fmtDateTime(started.toISOString()),
+    status: dose?.status === "NotGiven" ? "Not given" : (dose?.status ?? "Due"),
     due: fmtDue,
     time: dose?.givenAt ? fmtDateTime(dose.givenAt) : null,
     doseGiven: dose?.doseGiven != null ? `${dose.doseGiven} ${order.doseUnit}, ${order.route}` : null,
@@ -47,11 +55,20 @@ const buildPanel = (order, slot) => {
   };
 };
 
-const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
+// "Dec 9, 20:00"
+const fmtWhen = (iso) => {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
+    ", " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+};
+
+const SidePanel = ({ openSlot, patientId, patient, onClose, onCharted }) => {
   const [status, setStatus] = useState("Given");
   const [doseGiven, setDoseGiven] = useState("");
   const [notGivenReason, setNotGivenReason] = useState(NOT_GIVEN_REASONS[0]);
-  const [givenAtLocal, setGivenAtLocal] = useState("");
+  // given date (YYYY-MM-DD) and 24-hour time (HH:MM), kept apart so the time is always 24-hour
+  const [givenDate, setGivenDate] = useState("");
+  const [givenTime, setGivenTime] = useState("");
   const [prnReason, setPrnReason] = useState("");
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
@@ -80,9 +97,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
     setStatus("Given");
     setDoseGiven(String(openSlot.order.dose ?? ""));
     setNotGivenReason(NOT_GIVEN_REASONS[0]);
-    setGivenAtLocal(
-      `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}T${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`
-    );
+    setGivenDate(`${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`);
+    setGivenTime(`${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`);
     setPrnReason(openSlot.order.prnReasons?.[0] ?? "");
     setComment("");
     setErrors([]);
@@ -113,7 +129,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const d = buildPanel(order, slot);
 
   const buildBody = (overrideWarnings = []) => {
-    const givenAt = new Date(givenAtLocal).toISOString();
+    // local date and time, sent as UTC
+    const givenAt = new Date(`${givenDate}T${givenTime}`).toISOString();
     const base = {
       status: isPRN ? "Given" : status,
       givenAt,
@@ -153,7 +170,8 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
   const validate = () => {
     const errs = [];
     const rotationId = getRotationId();
-    if (!givenAtLocal) errs.push("Pick a given time.");
+    if (!givenDate) errs.push("Pick a given date.");
+    if (!isValidTime(givenTime)) errs.push("Enter the given time as HH:MM (24-hour), e.g. 17:23.");
     if (!(Number(rotationId) > 0)) errs.push("No rotation selected. Please select a rotation first.");
     if (isPRN || status === "Given") {
       if (!(Number(doseGiven) > 0)) errs.push("Enter a dose above 0.");
@@ -222,8 +240,42 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
         </div>
 
         <div className="slot-panel-body p-3">
-          <div className="fw-semibold">{d.medication}</div>
-          <div className="text-muted small mb-3">{d.subtitle}</div>
+          <div>
+            <span className="fw-bold">{d.medication}</span>{" "}
+            <span className="text-nowrap">{d.dose}</span>
+          </div>
+          <div className="text-muted small">{d.subtitle}</div>
+          <div className="text-muted small mb-2">Started {d.started}</div>
+
+          {/* allergies, so the student checks them before giving anything */}
+          {patient && (
+            allergyText(patient.allergies)
+              ? <div className="small fw-semibold text-danger mb-2">
+                  <i className="bi bi-exclamation-triangle-fill me-1" aria-hidden="true" />
+                  Allergies: {allergyText(patient.allergies)}
+                </div>
+              : <div className="small text-muted mb-2">No known allergies</div>
+          )}
+
+          {/* what is being charted: the due time, or PRN timing */}
+          {!slot.dose && !isPRN && slot.dueAt && (
+            <div className="small mb-3"><b>Dose due:</b> {fmtWhen(slot.dueAt)}</div>
+          )}
+          {!slot.dose && isPRN && (
+            <div className="small mb-3">
+              {order.lastGivenAt
+                ? <><b>Last given:</b> {fmtWhen(order.lastGivenAt)}</>
+                : <><b>Last given:</b> not given yet</>}
+              {order.nextAllowedAt && <> · <b>next allowed</b> {fmtWhen(order.nextAllowedAt)}</>}
+            </div>
+          )}
+
+          {/* instructor's note on the order, e.g. hold parameters */}
+          {order.instructorNote && (
+            <div className="alert alert-info py-2 px-2 small mb-3">
+              <b>Note:</b> {order.instructorNote}
+            </div>
+          )}
 
           {slot.dose && (
             <dl className="row mb-3 small">
@@ -236,7 +288,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
               </>)}
 
               {d.time && (<>
-                <dt className="col-4 text-muted fw-normal">Time</dt>
+                <dt className="col-4 text-muted fw-normal">Given at</dt>
                 <dd className="col-8">{d.time}</dd>
               </>)}
 
@@ -263,8 +315,15 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
               {d.response && (<>
                 <dt className="col-4 text-muted fw-normal">Response</dt>
                 <dd className="col-8">
-                  {d.response.effective}
+                  {RESPONSE_LABELS[d.response.effective] ?? d.response.effective}
                   {d.response.painScore != null && ` · pain ${d.response.painScore}/10`}
+                  {(d.response.respondedBy?.fullName || d.response.respondedAt) && (
+                    <div className="text-muted">
+                      {d.response.respondedBy?.fullName && d.response.respondedBy.fullName.replace(/,\s*/, ", ")}
+                      {d.response.respondedBy?.fullName && d.response.respondedAt && ", "}
+                      {d.response.respondedAt && fmtWhen(d.response.respondedAt)}
+                    </div>
+                  )}
                   {d.response.comment && <div className="text-muted">{d.response.comment}</div>}
                 </dd>
               </>)}
@@ -286,7 +345,7 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
                     clearWarnings();
                   }}>
                     <option value="Given">Given</option>
-                    <option value="NotGiven">Not Given</option>
+                    <option value="NotGiven">Not given</option>
                   </select>
                 </div>
               )}
@@ -337,15 +396,25 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
 
               <div className="mb-2">
                 <label className="form-label small mb-1">Given at</label>
-                <input
-                  type="datetime-local"
-                  className="form-control form-control-sm"
-                  value={givenAtLocal}
-                  onChange={(e) => {
-                    setGivenAtLocal(e.target.value)
-                    clearWarnings();
-                  }}
-                />
+                <div className="d-flex gap-2">
+                  <input
+                    type="date"
+                    className="form-control form-control-sm"
+                    value={givenDate}
+                    onChange={(e) => {
+                      setGivenDate(e.target.value);
+                      clearWarnings();
+                    }}
+                  />
+                  <TimeInput24
+                    size="sm"
+                    value={givenTime}
+                    onChange={(t) => {
+                      setGivenTime(t);
+                      clearWarnings();
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="mb-2">
@@ -372,10 +441,13 @@ const SidePanel = ({ openSlot, patientId, onClose, onCharted }) => {
                 <div className="alert alert-warning py-2 small mb-2">
                   <div className="fw-semibold mb-1">Warnings — chart anyway?</div>
                   <ul className="mb-2 ps-3">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+                  {!comment.trim() && (
+                    <div className="mb-2">Add a comment saying why, then chart anyway.</div>
+                  )}
                   <button
                     type="button"
                     className="btn btn-sm btn-warning"
-                    disabled={saving}
+                    disabled={saving || !comment.trim()}
                     onClick={() => submit(warnings)}
                   >
                     Chart anyway

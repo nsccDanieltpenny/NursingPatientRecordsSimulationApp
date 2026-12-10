@@ -84,8 +84,6 @@ export default function Registration() {
       StudentNumber: data.studentNumber,
       JoinCode: data.joinCode.toUpperCase(),
     };
-    console.log("Formatted Data:", formattedData);
-    console.log("Raw Data:", data);
     try {
       const response = await axios.post(`/api/Auth/register`, formattedData);
       setSuccessMsg(

@@ -48,8 +48,6 @@ const PatientHistoryModal = ({ isOpen, onClose, patientId }) => {
 
   // Fetch patient history when modal opens
   useEffect(() => {
-    console.log("user info", user)
-
     if (isOpen && patientId) {
       fetchPatientHistory();
     }
@@ -101,8 +99,6 @@ const PatientHistoryModal = ({ isOpen, onClose, patientId }) => {
         history: sameCampusHistory
       });
 
-      console.log(response.data)
-      
       // Set default date to today
       const today = new Date().toISOString().split('T')[0];
       setSelectedDate(today);
@@ -119,7 +115,6 @@ const PatientHistoryModal = ({ isOpen, onClose, patientId }) => {
     try {
       const response = await api.get(`api/patients/history/assessment/${assessmentTypeId}/${tableRecordId}`);
       setAssessmentDetail(response.data);
-      console.log("assessment detail: ",response.data)
       setCurrentView("detail");
     } catch (err) {
       console.error("Error fetching assessment detail:", err);
@@ -275,8 +270,6 @@ const PatientHistoryModal = ({ isOpen, onClose, patientId }) => {
     if (!selectedRecord) return null;
 
     const assessments = getAvailableAssessments(selectedRecord);
-
-    console.log("fetched assessments: ", assessments);
 
     return (
       <>

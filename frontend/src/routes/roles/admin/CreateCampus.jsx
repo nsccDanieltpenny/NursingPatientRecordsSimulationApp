@@ -52,7 +52,6 @@ const CreateCampus = () => {
 
     try {
 
-      console.log("Posting formData:", formData);
       await axios.post(`/api/campus`, formData);
 
       setSnackbar({

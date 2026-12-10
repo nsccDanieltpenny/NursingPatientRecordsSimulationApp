@@ -13,11 +13,12 @@ export default function ClassCodeEnrollment() {
   const [errorMsg, setErrorMsg] = useState("");
   const navigate = useNavigate();
 
+  // check the class code with the server; returns true when it can be used
   const validateClassCode = async (code) => {
     if (!code || code.trim() === "") {
       setIsValid(null);
       setValidationMessage("");
-      return;
+      return false;
     }
 
     // Check if this looks like an instructor request code (starts with REQ-)
@@ -26,18 +27,17 @@ export default function ClassCodeEnrollment() {
       setValidationMessage(
         "Instructor request code - you will be added to approval queue",
       );
-      return;
+      return true;
     }
 
     setIsValidating(true);
     setValidationMessage("");
 
     try {
-      const response = await api.get(
-        `/api/classes/verify/${code.toUpperCase()}`,
-      );
+      await api.get(`/api/classes/verify/${code.toUpperCase()}`);
       setIsValid(true);
       setValidationMessage(`Valid!`);
+      return true;
     } catch (error) {
       if (error.response?.status === 404) {
         setIsValid(false);
@@ -46,29 +46,28 @@ export default function ClassCodeEnrollment() {
         setIsValid(null);
         setValidationMessage("Error validating code");
       }
+      return false;
     } finally {
       setIsValidating(false);
     }
   };
 
+  // typing only updates the code and clears the last result;
+  // the code is checked when Join Class is clicked
   const handleClassCodeChange = (e) => {
-    const value = e.target.value.toUpperCase();
-    setClassCode(value);
+    setClassCode(e.target.value.toUpperCase());
     setIsValid(null);
     setValidationMessage("");
-
-    // Debounce validation
-    if (value.trim() !== "") {
-      const timer = setTimeout(() => {
-        validateClassCode(value);
-      }, 500);
-      return () => clearTimeout(timer);
-    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
+
+    // check the class code first and stop if it isn't valid
+    const valid = await validateClassCode(classCode);
+    if (!valid) return;
+
     setIsSubmitting(true);
 
     try {
@@ -169,7 +168,7 @@ export default function ClassCodeEnrollment() {
               !studentNumber.trim())
           }
         >
-          {isSubmitting ? "Enrolling..." : "Join Class"}
+          {isSubmitting ? "Enrolling..." : isValidating ? "Checking code..." : "Join Class"}
         </button>
 
         <div style={styles.instructorSection}>

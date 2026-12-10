@@ -22,7 +22,6 @@ const ClassProfile = () => {
       try {
         setDataLoading(true);
         const response = await axios.get(`/api/classes/${id}/students`);
-        console.log("Class students response:", response.data);
         setNursesInClass(response.data);
         setDataLoading(false);
       } catch (error) {
@@ -40,7 +39,6 @@ const ClassProfile = () => {
       const data = resp.data;
 
       setAvailableNurses(data);
-      console.log("Fetching available nurses - API call placeholder");
     } catch (error) {
       console.error('Error fetching available nurses:', error);
     }
@@ -49,7 +47,6 @@ const ClassProfile = () => {
   // WHAT IT SHOULD DO: Remove nurse from class via API 
   const handleRemoveNurse = async (nurseId) => {
     try {
-      console.log(`Removing nurse ${nurseId} from class ${id} - API call placeholder`);
       let nurse_edit = nursesInClass.find(n => n.nurseId === nurseId);
       if (nurse_edit === null) { return; }
       nurse_edit.classId = null;
@@ -72,7 +69,6 @@ const ClassProfile = () => {
   // WHAT IT SHOULD DO: Add nurse to class via API
   const handleAddNurse = async (nurseId) => {
     try {
-      console.log(`Adding nurse ${nurseId} to class ${id} - API call placeholder`);
       let nurse_edit = availableNurses.find(n => n.nurseId === nurseId);
       if (nurse_edit === null) { return; }
       nurse_edit.classId = parseInt(id);
@@ -124,7 +120,6 @@ const ClassProfile = () => {
   const fetchClassInfo = async () => {
     try {
       const response = await axios.get(`/api/classes/${id}`)
-      console.log("Class id response: ", response.data);
       setClassInfo(response.data)
 
     } catch (error) {

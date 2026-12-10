@@ -16,7 +16,6 @@ const CampusProfile = () => {
             try {
                 setDataLoading(true);
                 const response = await axios.get(`/api/campus/${id}`);
-                console.log("Campus response:", response.data);
                 setCampusInfo(response.data);
                 setDataLoading(false);
             } catch (error) {
@@ -32,10 +31,8 @@ const CampusProfile = () => {
 
     const handleRemoveClass = async (classId) => {
         try {
-            console.log(`Removing class ${classId} from campus ${id} - API call placeholder`);
             let class_edit = campusInfo.classes.find(c => c.classId === classId);
 
-            console.log(class_edit)
             if (class_edit === null) { return; }
 
             await axios.put(`/api/classes/${classId}/remove-campus`);

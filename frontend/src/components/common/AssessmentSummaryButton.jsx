@@ -265,10 +265,7 @@ const trackProfileChanges = () => {
         // Save unsorted data
         setAssessmentData(entries);
         
-        // Apply initial filtering (which includes sorting)
-        setTimeout(() => {
-            applyFilters(entries);
-        }, 0);
+        // filtering and sorting run in the useEffect below when assessmentData changes
         
         // Sort by category priority and timestamp (newest/oldest toggle)
         entries.sort((a, b) => {
@@ -293,7 +290,6 @@ const trackProfileChanges = () => {
 
     useEffect(() => {
         const applyFilters = (data = assessmentData) => {
-            console.log("Applying filters with sort order:", sortOrder);
             
             let filtered = [...data];
             
@@ -328,7 +324,6 @@ const trackProfileChanges = () => {
                     const aTime = a.timestamp instanceof Date ? a.timestamp.getTime() : 0;
                     const bTime = b.timestamp instanceof Date ? b.timestamp.getTime() : 0;
                     
-                    console.log(`Pure timestamp sort: ${a.category} (${aTime}) vs ${b.category} (${bTime})`);
                     
                     return sortOrder === 'newest' ? bTime - aTime : aTime - bTime;
                 });
@@ -344,11 +339,6 @@ const trackProfileChanges = () => {
                 });
             }
             
-            console.log("Filtered data after sorting:", filtered.map(f => ({
-                category: f.category,
-                timestamp: f.timestamp instanceof Date ? f.timestamp.toISOString() : null,
-                sortOrder
-            })));
             
             setFilteredData(filtered);
         };
@@ -450,10 +440,8 @@ const trackProfileChanges = () => {
                             <Form.Select
                                 value={sortOrder}
                                 onChange={(e) => {
-                                    console.log("Sort order changed to:", e.target.value);
+                                    // the useEffect below re-filters when sortOrder changes
                                     setSortOrder(e.target.value);
-                                    // Force immediate re-filtering with the new sort order
-                                    setTimeout(() => applyFilters(), 10);
                                 }}
                             >
                                 <option value="newest">Sort by Newest</option>

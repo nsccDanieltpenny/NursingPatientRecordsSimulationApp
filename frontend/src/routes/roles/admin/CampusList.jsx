@@ -39,7 +39,6 @@ const CampusList = () => {
         setDataLoading(true);
 
         const response = await axios.get('/api/classes');
-        console.log("classes", response.data)
         setClasses(response.data); // Set class data to state
 
         //What it looks like Nov 1 2025:
@@ -161,12 +160,10 @@ const CampusList = () => {
         <div className="col">
 
           {campuses.map((campus) => {
-            console.log("Campus id", campus.campusId)
 
 
             const campusClasses = classes.filter(classData => {
               const match = classData.campusId === campus.campusId;
-              console.log(match);
               return match;
             });
 

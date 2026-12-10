@@ -64,7 +64,6 @@ function AttendanceQrCode({ attendanceId, secret, type }) {
 
   // DEBUG FOR VISITING QR CODE URL FROM LOCALHOST
   useEffect(() => {
-    console.log("Generated URL:", url);
   }, [url]);
 
 

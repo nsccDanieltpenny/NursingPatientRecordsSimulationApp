@@ -31,8 +31,6 @@ export default function RegistrationInstructor() {
       ConfirmPassword: data.confirmPassword,
       StudentNumber: data.studentNumber,
     };
-    console.log("Formatted Data:", formattedData);
-    console.log("Raw Data:", data);
     try {
       //Register Instructor API call not working
       const response = await axios.post(

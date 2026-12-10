@@ -7,12 +7,135 @@ span#due-now i {
   --bs-btn-font-size: 0.75rem;
 }
 
+/* patient banner: who the MAR is for, allergies always visible */
+.patient-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-tertiary-bg);
+  font-size: 0.875rem;
+}
+.allergy-flag {
+  color: #b02a37;
+  font-weight: 600;
+}
+.allergy-none {
+  color: var(--bs-secondary-color);
+}
+
+/* the time column closest to now, like OPOR's yellow column */
+.time-col.current-col {
+  background: #fff3cd;
+}
+
+/* discontinued orders: greyed out but still readable */
+.discontinued-row .med-cell {
+  color: var(--bs-secondary-color);
+}
+.discontinued-row .slot-card {
+  opacity: 0.75;
+}
+
+/* medication column: name and dose, then small grey detail lines */
+.med-col {
+  min-width: 280px;
+}
+.time-col {
+  width: 136px;
+  min-width: 124px;
+}
+.med-cell {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+}
+.med-meta {
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+  line-height: 1.4;
+}
+/* instructor note: one line with "..." so it doesn't widen the column; click to open */
+.med-note {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 340px;
+  margin-top: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-left: 3px solid #3d7fb8;
+  border-radius: 0 4px 4px 0;
+  background: var(--bs-tertiary-bg);
+  color: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.med-note[aria-expanded] {
+  cursor: pointer;
+}
+.med-note[aria-expanded]:hover {
+  background: var(--bs-secondary-bg);
+}
+.med-note-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.med-note.open .med-note-text {
+  white-space: normal;
+}
+
+/* slot cards: same size in every cell, text centred */
+.slot-card {
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.slot-sub {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.slot-flag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+/* slot not due yet: light border so it reads as a button */
+.due-slot {
+  border-color: #dee2e6 !important;
+}
+
+/* due now (within 60 min): dashed blue, same as the key */
+.due-now-slot {
+  border-color: #3d8fdb !important;
+  border-style: dashed !important;
+  background-color: #eaf3fc;
+}
+
 /* clickable slot wrapper keeps cell look, adds pointer + hover */
 .slot-btn {
   cursor: pointer;
 }
+.slot-btn > div {
+  transition: box-shadow 0.12s ease, transform 0.08s ease, filter 0.12s ease;
+}
 .slot-btn:hover > div {
   filter: brightness(0.96);
+  box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.35);
+}
+.slot-btn:active > div {
+  transform: scale(0.97);
 }
 .slot-btn:focus-visible {
   outline: 2px solid var(--bs-primary);
