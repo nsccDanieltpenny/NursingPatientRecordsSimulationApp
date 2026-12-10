@@ -44,7 +44,6 @@ const InstructorClasses = () => {
                 );
 
                 setAssessments(res.data);
-                console.log('class data', res.data)
             } catch (err) {
                 console.error(err);
             }

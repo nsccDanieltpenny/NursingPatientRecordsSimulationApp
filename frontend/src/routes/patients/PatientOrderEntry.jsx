@@ -57,6 +57,7 @@ const PatientOrderEntry = () => {
   const [frequency, setFrequency] = useState("Daily");
   // due times, start with the times for daily
   const [dueTimes, setDueTimes] = useState(["08:00"]);
+  const [customTime, setCustomTime] = useState("");
   // start time for the order
   const now = new Date();
   const [startTime, setStartTime] = useState(now.toTimeString().slice(0, 5));
@@ -137,6 +138,13 @@ const PatientOrderEntry = () => {
     }
   };
 
+  // add a due time that isn't one of the chips, e.g. 09:00 or 21:00
+  const handleAddCustomTime = () => {
+    if (!isValidTime(customTime)) return;
+    if (!dueTimes.includes(customTime)) setDueTimes([...dueTimes, customTime].sort());
+    setCustomTime("");
+  };
+
   const handleAddPrnReason = () => {
     setPrnReasons((prev) => [...prev, ""]);
   };
@@ -196,6 +204,8 @@ const PatientOrderEntry = () => {
     try {
       await createMedicationOrder(id, order);
       setSavedMessage(`Order added: ${drug.genericName} ${dose} ${unit}.`);
+      // back to the shift schedule so the new order shows on the MAR
+      navigate(`/patients/${id}/shiftschedule`);
     } catch (error) {
       console.error("Error adding order:", error);
       // show the errors from the server, or a general message
@@ -207,11 +217,11 @@ const PatientOrderEntry = () => {
   };
 
   return (
-    <div className="container mt-4">
+    <div className="container mt-4 order-entry-page">
       <div className="d-flex align-items-center gap-3 mb-3">
         <h2 className="mb-0 fs-5 fw-semibold">New medication order{patient && " · " + patient.fullName}</h2>
         <span className="text-muted small">Only instructors and admins can enter orders.</span>
-        <Button variant="outline-secondary" size="sm" className="ms-auto" onClick={() => navigate(`/patients/${id}`)}>
+        <Button variant="outline-secondary" size="sm" className="ms-auto" onClick={() => navigate(`/patients/${id}/shiftschedule`)}>
           Cancel
         </Button>
       </div>
@@ -317,8 +327,9 @@ const PatientOrderEntry = () => {
         {orderType === "Scheduled" ? (
           <Form.Group className="mb-3 due-times-box">
             <Form.Label>Due times</Form.Label>
-            <div>
-              {ALL_TIMES.map((t) => (
+            <div className="d-flex flex-wrap align-items-center">
+              {/* the usual times, plus any other time already picked */}
+              {[...new Set([...ALL_TIMES, ...dueTimes])].sort().map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -328,8 +339,31 @@ const PatientOrderEntry = () => {
                   {t}
                 </button>
               ))}
+              {/* any other time, typed as HH:MM; a dashed pill so it reads as "add another" */}
+              <span className="time-chip time-chip-add">
+                <TimeInput24
+                  value={customTime}
+                  onChange={setCustomTime}
+                  aria-label="Other due time (HH:MM)"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddCustomTime();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="time-chip-add-btn"
+                  disabled={!isValidTime(customTime)}
+                  onClick={handleAddCustomTime}
+                  aria-label="Add due time"
+                >
+                  + Add
+                </button>
+              </span>
             </div>
-            <Form.Text>Set from the frequency. Change them if the unit uses different times.</Form.Text>
+            <Form.Text>Set from the frequency. Click a time to add or remove it, or type another time (e.g. 09:00) and click Add.</Form.Text>
             {errors.times && <div className="text-danger small">{errors.times}</div>}
           </Form.Group>
         ) : (
@@ -447,7 +481,7 @@ const PatientOrderEntry = () => {
         {errors.save && <div className="alert alert-danger">{errors.save}</div>}
 
         <div className="d-flex justify-content-end gap-2 mb-3">
-          <Button variant="outline-secondary" onClick={() => navigate(`/patients/${id}`)}>
+          <Button variant="outline-secondary" onClick={() => navigate(`/patients/${id}/shiftschedule`)}>
             Cancel
           </Button>
           <Button className="btn-care" onClick={handleSubmit} disabled={saving}>

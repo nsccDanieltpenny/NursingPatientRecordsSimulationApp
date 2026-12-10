@@ -21,7 +21,6 @@ const CampusCard = ({ campusData, onClick, onDelete }) => {
 
   const handleEditClick = (e) =>{
     e.stopPropagation();
-    console.log(campusData)
     navigate(`/admin/campus/edit/${classData?.id}`);
 
   }

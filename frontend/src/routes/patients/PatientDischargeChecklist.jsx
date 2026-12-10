@@ -79,7 +79,6 @@ const PatientDischargeChecklist = () => {
 
                 setDischargeData(initializedData);
                 setInitialData(JSON.parse(JSON.stringify(initializedData)));
-                console.log(initializedData);
             } catch (error) {
                 console.error('Error fetching discharge checklist data:', error);
                 setSnackbar({

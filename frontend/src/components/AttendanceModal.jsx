@@ -33,7 +33,6 @@ const AttendanceModal = ({ show, handleClose, students, type, classId }) => {
 
       setAttendanceId(data.id);
       setSecret(data.totpKey);
-      console.log("start response", data);
     } catch (err) {
       console.error("Error starting attendance:", err);
     }
@@ -58,7 +57,6 @@ const AttendanceModal = ({ show, handleClose, students, type, classId }) => {
       }
 
       setConfirmedStudents(filteredStudents);
-      console.log("attendance list:", filteredStudents)
     } catch (err) {
       console.error("Error fetching attendance list:", err);
     }

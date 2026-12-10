@@ -73,6 +73,5 @@ export const clearBed = async (bedNumber) => {
     // TODO: Replace with actual API call when endpoint exists
     // await axios.delete(`${APIHOST}/api/beds/${bedNumber}/patient`);
     
-    console.log(`Simulating clearance of bed ${bedNumber}`);
     return { success: true, bedNumber };
 };
